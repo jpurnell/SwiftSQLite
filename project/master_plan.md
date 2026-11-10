@@ -65,7 +65,7 @@ caller -> `SQL` literal + `[any SQLiteBindable]` -> prepared and bound statement
 2. Literal-only SQL; no query builder, no ORM, no observation (the line that keeps this from becoming a worse GRDB).
 3. WAL + `synchronous = FULL` by default; a rebuildable cache may opt into `.normal`.
 4. Times: INTEGER milliseconds since the epoch by default; REAL seconds is an explicit choice. A date that does not fit throws.
-5. Minimum SQLite version 3.43.0, one constant, checked at open before anything is created. It is the highest floor the macOS 14 / iOS 17 system library is believed to meet; a deployment that controls its library raises it via `Configuration.minimumVersion`. The owner asked for "very recent"; the tension with the OS floors is recorded in the CHANGELOG.
+5. **Confirmed by the owner 2026-11-09 ("3.43.0 is fine for now").** Minimum SQLite version 3.43.0, one constant, checked at open before anything is created. It is the highest floor the macOS 14 / iOS 17 system library is believed to meet; a deployment that controls its library raises it via `Configuration.minimumVersion`. The owner asked for "very recent"; the tension with the OS floors is recorded in the CHANGELOG.
 6. The single `nonisolated(unsafe)` handle stays because isolated deinit needs macOS 15.4 (tried, does not compile at the macOS 14 floor).
 7. No store protocol in this package: domain protocols and their in-memory twins stay in the domain packages.
 
