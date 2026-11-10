@@ -1,0 +1,68 @@
+# SwiftSQLite
+
+One small, dependency-free Swift 6 wrapper over the system SQLite library, for the stores that every project in the portfolio
+otherwise re-implements.
+
+Status: 0.1.0, unreleased, in development. Apple platforms are built and tested; **Linux is written but UNVERIFIED** (no Linux
+run has been made).
+
+## Why
+
+A survey of the portfolio found twelve hand-written copies of the same open/prepare/bind/step/finalize code, and the copies
+had drifted: most set no busy timeout, most bind numbers as text, most create the database file with the process umask and
+tighten it afterwards, one returns partial rows as success when a step fails mid-iteration, and only two could evolve a schema.
+A fix to one never reached the others. SwiftSQLite owns those parts once. Domain stores (an outbox, a registry, an issue
+table) keep only their SQL and their row mapping.
+
+## What it guarantees
+
+- SQL is a literal. Interpolating a value into a statement does not compile; values go through bound parameters.
+- The database file is created owner-only (0600) before SQLite opens it, and parent directories are created 0700.
+- `Int` is bound as a 64-bit integer, never as text. A `Date` that cannot be stored throws; it is never stored as 0.
+- A statement succeeds only on `SQLITE_DONE`; a step that fails after some rows throws and returns no partial result.
+- A busy timeout (5 seconds), `FULLMUTEX`, WAL with `synchronous = FULL`, and foreign keys on are the defaults, and each is read
+  back after it is set.
+- `transaction {}` is `BEGIN IMMEDIATE` with rollback on any throw; `migrate` versions the schema on `PRAGMA user_version`, refuses a
+  file newer than the code, and adopts an existing unversioned database through an idempotent first migration.
+- The library refuses to open below a minimum SQLite version (3.43.0 today, a single constant, `SQLiteVersion.minimumSupported`).
+
+## Use
+
+```swift
+import SwiftSQLite
+
+let db = try await SQLiteDatabase(path: url)
+try await db.migrate([
+    SQLiteMigration(version: 1, name: "events", steps: [
+        "CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)",
+    ]),
+])
+try await db.execute("INSERT INTO events (at, body) VALUES (?, ?)", [Date(), "hello"])
+let bodies = try await db.query("SELECT body FROM events WHERE at > ? LIMIT ?", [Date.distantPast, 10]) { row throws(SQLiteError) in
+    try row.text("body")
+}
+```
+
+Tests use `SwiftSQLiteTesting` (add it to test targets only): `TemporaryDatabase`, `BusyLock`, and corrupt-file helpers.
+
+## Platforms
+
+macOS 14, iOS 17, watchOS 10, tvOS 17, visionOS 1, on the SDK's `SQLite3`. Linux uses the `CSwiftSQLite` system-library target
+(`libsqlite3-dev`); it is written and compile-checked only as far as the Apple toolchain allows, and is **unverified**.
+
+## Migration guide for the portfolio's existing wrappers
+
+Nothing has been migrated yet. Each project adopts the package one store at a time, behind its existing domain protocol. Migration
+1 of each is its current idempotent `CREATE TABLE IF NOT EXISTS` script, which is a no-op on a deployed file and stamps version 1.
+
+| Project | What it deletes | What replaces it | Notes |
+|---|---|---|---|
+| SwiftDiagnosticsHub (first) | `run`, `SQLValue`, `Row`, `SQLITE_TRANSIENT`, the open/pragma code, `milliseconds`, ad-hoc `BEGIN/COMMIT` | `SQLiteDatabase`, `migrate([v1])`, `transaction {}` | its contract suite proves behaviour is preserved |
+| SwiftPushHub (5 stores) | five copies of open/query/`SQLITE_TRANSIENT`/`milliseconds`, interpolated `LIMIT`/`IN` | `db.query(..., [Int, Date])` | numbers move from text-bound to integer-bound; test against a copy of the live file; back up before cutover |
+| SwiftPush (and the send-cli copy) | `SQLiteDeviceRegistry`'s open/query plumbing | `SQLiteDatabase` (foreign keys on by default) | the send-cli copy becomes a dependency, not a file copy |
+| FleetWatch (and FleetWatch-infoplist) | `SQLiteDatabase.swift` (the enum), the open/execute/query code of `FleetStore` and `MachineRegistry` | `SQLiteDatabase`, `fileMode: 0o600`, REAL seconds via `SQLiteTimeStorage.realSeconds` | the JSON `documents` helpers stay in FleetWatch; reconcile the `-infoplist` copy first (it is behind) |
+| VaultMCP (last) | `DatabaseHandle`, the manual bind/column code, `withTransaction`, the migration loop (not its steps), its `SQLiteError` | `SQLiteDatabase(access: .readOnly)`, `migrate` | highest risk: 1,325 lines, FTS5, and a synchronous class that becomes an actor, so call sites become `async`; opts into `synchronous: .normal` for its rebuildable index |
+
+## Documentation
+
+DocC: `swift package generate-documentation`. The article "Opening a database safely" covers the open sequence and the rules.
