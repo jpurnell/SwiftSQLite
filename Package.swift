@@ -48,7 +48,11 @@ let package = Package(
         ),
         .testTarget(
             name: "SwiftSQLiteTests",
-            dependencies: ["SwiftSQLite", "SwiftSQLiteTesting"],
+            dependencies: [
+                "SwiftSQLite", "SwiftSQLiteTesting",
+                // The tests read files through the raw C API as an independent check on what the package reports.
+                .target(name: "CSwiftSQLite", condition: .when(platforms: [.linux, .android])),
+            ],
             swiftSettings: [.enableUpcomingFeature("ApproachableConcurrency")]
         ),
     ]

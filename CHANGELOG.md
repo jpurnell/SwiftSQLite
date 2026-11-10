@@ -15,5 +15,9 @@ All notable changes to SwiftSQLite are recorded here. The format follows [Keep a
 - A step that fails after some rows throws and returns no partial rows.
 - `SwiftSQLiteTesting`: `TemporaryDatabase`, `BusyLock`, `CorruptFile`.
 - DocC article "Opening a database safely".
+- `SQLiteMigration` and `SQLiteDatabase.migrate(_:)` on `PRAGMA user_version`: each migration and its stamp are one transaction,
+  a file newer than the code is refused (`schemaTooNew`) and left unchanged, an unversioned legacy file is adopted through an
+  idempotent migration 1, and the list is validated before anything changes. DocC article "Adopting an existing database".
+- `SwiftSQLiteTesting`: `migrate(_:upTo:)` to build an older database from a prefix of the real migrations.
 
 [Unreleased]: https://example.invalid/SwiftSQLite/compare/HEAD
