@@ -3,8 +3,9 @@
 One small, dependency-free Swift 6 wrapper over the system SQLite library, for the stores that every project in the portfolio
 otherwise re-implements.
 
-Status: 0.1.0, unreleased, in development. Apple platforms are built and tested; **Linux is written but UNVERIFIED** (no Linux
-run has been made).
+Status: 0.1.0, unreleased, in development. Apple platforms are built and tested (macOS 27 toolchain, Swift 6.4). **Linux is
+written but UNVERIFIED**: no Linux build or test has been run. The system SQLite shipped with macOS 14 and iOS 17 is also
+unverified (see the version floor below).
 
 ## Why
 
@@ -24,14 +25,19 @@ table) keep only their SQL and their row mapping.
   back after it is set.
 - `transaction {}` is `BEGIN IMMEDIATE` with rollback on any throw; `migrate` versions the schema on `PRAGMA user_version`, refuses a
   file newer than the code, and adopts an existing unversioned database through an idempotent first migration.
-- The library refuses to open below a minimum SQLite version (3.43.0 today, a single constant, `SQLiteVersion.minimumSupported`).
+- The library refuses to open below a minimum SQLite version, checked with `sqlite3_libversion_number()` before anything is created.
+  The floor is one constant, `SQLiteVersion.minimumSupported` (3.43.0), and a deployment can raise it with
+  `Configuration.minimumVersion`. It is 3.43.0 rather than something newer because that is what macOS 14 and iOS 17 are believed to
+  ship; a higher floor would refuse to open on every such device. Apple back-ports security fixes into its library without changing the
+  version number, so on Apple platforms the number understates patch level. A server that links a current SQLite (Linux) should raise
+  the floor. As of 2026-11 the current release is 3.54.1, and SQLite 3.53.2 fixed two FTS5 memory-corruption CVEs.
 
 ## Use
 
 ```swift
 import SwiftSQLite
 
-let db = try await SQLiteDatabase(path: url)
+let db = try SQLiteDatabase(path: url)
 try await db.migrate([
     SQLiteMigration(version: 1, name: "events", steps: [
         "CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)",
@@ -44,6 +50,13 @@ let bodies = try await db.query("SELECT body FROM events WHERE at > ? LIMIT ?", 
 ```
 
 Tests use `SwiftSQLiteTesting` (add it to test targets only): `TemporaryDatabase`, `BusyLock`, and corrupt-file helpers.
+
+## Concurrency
+
+`SQLiteDatabase` is an actor, and the connection is also opened `FULLMUTEX`. Its one `OpaquePointer` is the package's only
+`nonisolated(unsafe)` (with its `// Justification:` comment); there is no `@unchecked Sendable`. An isolated `deinit`
+would remove it, but it needs macOS 15.4 and is unavailable at this package's macOS 14 floor (tried on the 6.4 toolchain: "isolated deinit
+is only available in macOS 15.4.0 or newer").
 
 ## Platforms
 
