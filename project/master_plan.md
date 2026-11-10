@@ -73,6 +73,8 @@ caller -> `SQL` literal + `[any SQLiteBindable]` -> prepared and bound statement
 ## Current Status
 
 ### What's Working
+- [x] SwiftSQLite
+- [x] SwiftSQLiteTesting
 - [x] SwiftSQLite design approved (2026-11-09)
 - [x] Value types, literal-only SQL, time helpers, version floor
 - [x] SQLiteDatabase, typed rows, transactions, migrations, file permissions, read-only mode

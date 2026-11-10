@@ -89,12 +89,17 @@ public enum SQLiteError: Error, Sendable, Equatable, CustomStringConvertible {
 /// The primary and extended SQLite result codes this package maps, as plain numbers so the mapping can be tested
 /// without a database.
 enum SQLiteResultCode {
+    static let error: Int32 = 1
     static let busy: Int32 = 5
     static let locked: Int32 = 6
     static let readOnly: Int32 = 8
     static let corrupt: Int32 = 11
     static let constraint: Int32 = 19
     static let notADatabase: Int32 = 26
+    static let row: Int32 = 100
+    static let done: Int32 = 101
+    static let noMemory: Int32 = 7
+    static let cannotOpen: Int32 = 14
 }
 
 extension SQLiteError {
