@@ -2,7 +2,7 @@
 
 All notable changes to SwiftSQLite are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.1.0 (Unreleased)
+## 0.1.0 - 2026-11-09
 
 ### Added
 - Package skeleton: library products `SwiftSQLite` and `SwiftSQLiteTesting`, a Linux-only system-library target `CSwiftSQLite`.

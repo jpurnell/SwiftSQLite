@@ -3,7 +3,7 @@
 One small, dependency-free Swift 6 wrapper over the system SQLite library, for the stores that every project in the portfolio
 otherwise re-implements.
 
-Status: 0.1.0, unreleased, in development. Apple platforms are built and tested (macOS 27 toolchain, Swift 6.4). **Linux is
+Status: 0.1.0, released 2026-11-09; not yet adopted by any project. Apple platforms are built and tested (macOS 27 toolchain, Swift 6.4). **Linux is
 written but UNVERIFIED**: no Linux build or test has been run. The system SQLite shipped with macOS 14 and iOS 17 is also
 unverified (see the version floor below).
 

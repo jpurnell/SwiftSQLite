@@ -137,4 +137,4 @@ This principle is operationalized in the **Adversarial Review** step of `design_
 
 ---
 
-**Last Updated:** 2026-11-09 (initial fill from the approved proposal, reconciled against the 0.1.0 code: core, migrations, testing product and docs shipped; Linux and the macOS 14 system SQLite version remain UNVERIFIED)
+**Last Updated:** 2026-11-09 (released as 0.1.0, GitHub repository created; initial fill from the approved proposal, reconciled against the 0.1.0 code: core, migrations, testing product and docs shipped; Linux and the macOS 14 system SQLite version remain UNVERIFIED)
