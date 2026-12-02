@@ -3,9 +3,9 @@
 One small, dependency-free Swift 6 wrapper over the system SQLite library, for the stores that every project in the portfolio
 otherwise re-implements.
 
-Status: 0.2.0, released 2026-12-02 (adds `backup(to:)`; 0.1.0 was 2026-11-09). Used by SwiftDiagnosticsHub and SwiftEnrollment (each lists it in
+Status: 0.2.1, released 2026-12-02 (fixes a `busy` failure when two connections open one new database together; 0.2.0, the same day, added `backup(to:)`; 0.1.0 was 2026-11-09). Used by SwiftDiagnosticsHub and SwiftEnrollment (each lists it in
 its `Package.swift`, checked 2026-12-02); SwiftPasskeyServer's SQLite store (0.13.0) is the next. Apple platforms are built and tested (macOS 27
-toolchain, Swift 6.4). **Linux is verified as of 2026-12-02**: the whole suite (89 tests, including `backup(to:)`) passed on Ubuntu x86_64 with Swift
+toolchain, Swift 6.4). **Linux is verified as of 2026-12-02**: the whole suite (90 tests, including `backup(to:)` and the concurrent first open) passed on Ubuntu x86_64 with Swift
 6.4.3 and system SQLite 3.46.1. The system SQLite shipped with macOS 14 and iOS 17 is still unverified (see the version floor below).
 
 ## Why

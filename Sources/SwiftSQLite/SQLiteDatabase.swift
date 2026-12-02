@@ -186,7 +186,11 @@ public actor SQLiteDatabase {
         let timeout = sqlite3_busy_timeout(handle, Configuration.milliseconds(of: configuration.busyTimeout))
         guard timeout == SQLITE_OK else { throw SQLiteStatement.error(handle, code: timeout) }
 
-        var mode = try journalMode(of: handle)
+        // SQLite does not call the busy handler for every lock this step needs (a connection that holds a read lock is refused at once
+        // when it asks to upgrade, to avoid a deadlock), so two connections setting up one new database can see `busy` here despite the
+        // timeout. The step is repeated until the timeout has passed, as the busy handler would have done.
+        let busyLimit = TimeInterval(Configuration.milliseconds(of: configuration.busyTimeout)) / 1000
+        var mode = try retryingWhileBusy(for: busyLimit) { () throws(SQLiteError) in try journalMode(of: handle) }
         if case .file = target, configuration.access == .readWrite {
             let wanted: String?
             switch configuration.journal {
@@ -195,8 +199,10 @@ public actor SQLiteDatabase {
             case .unchanged: wanted = nil
             }
             if let wanted, mode != wanted {
-                try SQLiteStatement.script(handle, "PRAGMA journal_mode = \(wanted)")
-                mode = try journalMode(of: handle)
+                mode = try retryingWhileBusy(for: busyLimit) { () throws(SQLiteError) in
+                    try SQLiteStatement.script(handle, "PRAGMA journal_mode = \(wanted)")
+                    return try journalMode(of: handle)
+                }
                 guard mode == wanted else {
                     throw .step(code: SQLiteResultCode.error, message: "journal mode is \(mode), not the requested \(wanted)")
                 }
@@ -214,6 +220,19 @@ public actor SQLiteDatabase {
         guard try foreign.first?.integer(0) == (configuration.foreignKeys ? 1 : 0) else {
             throw .step(code: SQLiteResultCode.error, message: "foreign_keys was not applied")
         }
+    }
+
+    /// Runs `body`, and runs it again while it answers ``SQLiteError/busy(message:)``, with a short growing pause, until `timeout` has passed.
+    private static func retryingWhileBusy<T>(for timeout: TimeInterval, _ body: () throws(SQLiteError) -> T) throws(SQLiteError) -> T {
+        let deadline = Date().addingTimeInterval(timeout)
+        var pause: TimeInterval = 0.001
+        var outcome = Result<T, SQLiteError> { () throws(SQLiteError) in try body() }
+        while case .failure(.busy) = outcome, Date() < deadline {
+            Thread.sleep(forTimeInterval: pause)
+            pause = min(pause * 2, 0.05)
+            outcome = Result<T, SQLiteError> { () throws(SQLiteError) in try body() }
+        }
+        return try outcome.get()
     }
 
     private static func journalMode(of handle: OpaquePointer) throws(SQLiteError) -> String {
