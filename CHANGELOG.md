@@ -2,6 +2,18 @@
 
 All notable changes to SwiftSQLite are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased - 0.2.0 in progress
+
+### Added
+- **`SQLiteDatabase.backup(to:fileMode:directoryMode:)`**: a consistent copy of the database as one committed state, even while another connection writes. SQLite refuses to write into a file that already exists (even an empty one), so the copy is written into a private 0700 directory beside the destination, given its mode (0600 by default), then hard-linked into place: an existing destination is refused and left as it was, a failure leaves no file behind, and the copy is never readable by others while it is written. Missing parent directories are created with `directoryMode` (0700). A spike on 2026-12-02 had shown that a plain `VACUUM INTO` creates the copy mode 0644.
+- 6 tests in `BackupTests` (the rows and integrity check, owner-only modes under umask 0, an existing destination refused, failure leaves nothing, a copy taken while another connection writes, the source unaffected); 89 tests in all.
+
+### Verified
+- Linux: the whole suite passes on Ubuntu x86_64, Swift 6.4.3, system SQLite 3.46.1 (2026-12-02, run on Starscream). The README had said Linux was unverified.
+
+### Corrected
+- The README said no project had adopted the package. SwiftDiagnosticsHub and SwiftEnrollment depend on it.
+
 ## 0.1.0 - 2026-11-09
 
 ### Added

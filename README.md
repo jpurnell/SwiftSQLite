@@ -3,9 +3,10 @@
 One small, dependency-free Swift 6 wrapper over the system SQLite library, for the stores that every project in the portfolio
 otherwise re-implements.
 
-Status: 0.1.0, released 2026-11-09; not yet adopted by any project. Apple platforms are built and tested (macOS 27 toolchain, Swift 6.4). **Linux is
-written but UNVERIFIED**: no Linux build or test has been run. The system SQLite shipped with macOS 14 and iOS 17 is also
-unverified (see the version floor below).
+Status: 0.1.0 released 2026-11-09; 0.2.0 in progress (`backup(to:)`, not tagged). Used by SwiftDiagnosticsHub and SwiftEnrollment (each lists it in
+its `Package.swift`, checked 2026-12-02); SwiftPasskeyServer's SQLite store (0.13.0) is the next. Apple platforms are built and tested (macOS 27
+toolchain, Swift 6.4). **Linux is verified as of 2026-12-02**: the whole suite (89 tests, including `backup(to:)`) passed on Ubuntu x86_64 with Swift
+6.4.3 and system SQLite 3.46.1. The system SQLite shipped with macOS 14 and iOS 17 is still unverified (see the version floor below).
 
 ## Why
 
@@ -23,6 +24,7 @@ table) keep only their SQL and their row mapping.
 - A statement succeeds only on `SQLITE_DONE`; a step that fails after some rows throws and returns no partial result.
 - A busy timeout (5 seconds), `FULLMUTEX`, WAL with `synchronous = FULL`, and foreign keys on are the defaults, and each is read
   back after it is set.
+- `backup(to:)` writes a consistent copy (`VACUUM INTO`) into a private directory beside the destination, gives it mode 0600, and links it into place: it never overwrites, never leaves a half-written copy, and is never readable by others while it is written.
 - `transaction {}` is `BEGIN IMMEDIATE` with rollback on any throw; `migrate` versions the schema on `PRAGMA user_version`, refuses a
   file newer than the code, and adopts an existing unversioned database through an idempotent first migration.
 - The library refuses to open below a minimum SQLite version, checked with `sqlite3_libversion_number()` before anything is created.
@@ -65,7 +67,7 @@ macOS 14, iOS 17, watchOS 10, tvOS 17, visionOS 1, on the SDK's `SQLite3`. Linux
 
 ## Migration guide for the portfolio's existing wrappers
 
-Nothing has been migrated yet. Each project adopts the package one store at a time, behind its existing domain protocol. Migration
+SwiftDiagnosticsHub and SwiftEnrollment have adopted the package; the table below is the original plan and is not kept current per project. Each project adopts the package one store at a time, behind its existing domain protocol. Migration
 1 of each is its current idempotent `CREATE TABLE IF NOT EXISTS` script, which is a no-op on a deployed file and stamps version 1.
 
 | Project | What it deletes | What replaces it | Notes |

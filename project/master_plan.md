@@ -137,4 +137,4 @@ This principle is operationalized in the **Adversarial Review** step of `design_
 
 ---
 
-**Last Updated:** 2026-11-09 (released as 0.1.0, GitHub repository created; initial fill from the approved proposal, reconciled against the 0.1.0 code: core, migrations, testing product and docs shipped; Linux and the macOS 14 system SQLite version remain UNVERIFIED)
+**Last Updated:** 2026-12-02 (0.2.0 in progress: `backup(to:)` added, red first; Linux verified on Ubuntu x86_64 / Swift 6.4.3 / SQLite 3.46.1; README corrected: SwiftDiagnosticsHub and SwiftEnrollment had adopted the package, and it said none had) / 2026-11-09 (released as 0.1.0, GitHub repository created; initial fill from the approved proposal, reconciled against the 0.1.0 code: core, migrations, testing product and docs shipped; Linux and the macOS 14 system SQLite version remain UNVERIFIED)
