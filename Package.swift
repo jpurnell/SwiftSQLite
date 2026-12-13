@@ -53,6 +53,8 @@ let package = Package(
                 // The tests read files through the raw C API as an independent check on what the package reports.
                 .target(name: "CSwiftSQLite", condition: .when(platforms: [.linux, .android])),
             ],
+            // The 0.2.1 fixture databases are read through #filePath, not bundled, so SwiftPM must not warn that they are unhandled.
+            exclude: ["Fixtures"],
             swiftSettings: [.enableUpcomingFeature("ApproachableConcurrency")]
         ),
     ]
