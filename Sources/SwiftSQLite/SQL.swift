@@ -40,13 +40,16 @@ public struct SQL: ExpressibleByStringLiteral, Sendable, Equatable {
 
 /// A table or column name checked against `[A-Za-z_][A-Za-z0-9_]*` (ASCII only), for the rare piece of DDL that cannot
 /// bind a name.
-public struct SQLIdentifier: Sendable, Equatable {
+///
+/// Internal since 1.0.0: no API accepts one, so a public type would have frozen a promise with no content. The
+/// ``SQLiteError/invalidIdentifier(_:)`` case it throws stays public and frozen.
+struct SQLIdentifier: Sendable, Equatable {
     /// The validated name.
-    public let name: String
+    let name: String
 
     /// - Throws: ``SQLiteError/invalidIdentifier(_:)`` for an empty name, a leading digit, or any character outside
     ///   ASCII letters, digits and underscore (non-ASCII letters are rejected).
-    public init(_ name: String) throws(SQLiteError) {
+    init(_ name: String) throws(SQLiteError) {
         guard let first = name.utf8.first, Self.isStart(first) else { throw .invalidIdentifier(name) }
         for byte in name.utf8 where !Self.isStart(byte) && !(byte >= 0x30 && byte <= 0x39) {
             throw .invalidIdentifier(name)

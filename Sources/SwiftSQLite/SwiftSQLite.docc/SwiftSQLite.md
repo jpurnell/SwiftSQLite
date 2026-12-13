@@ -22,7 +22,6 @@ no query builder and no observation.
 ### Statements and values
 
 - ``SQL``
-- ``SQLIdentifier``
 - ``SQLiteValue``
 - ``SQLiteBindable``
 - ``SQLiteRow``

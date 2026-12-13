@@ -11,12 +11,12 @@ import CSwiftSQLite
 public enum SQLiteVersion {
     /// The lowest `sqlite3_libversion_number()` the package opens under: `3_043_000`, SQLite 3.43.0.
     ///
-    /// This is the single constant to change. It is the version Apple's system library is understood to carry on
-    /// macOS 14 and iOS 17 (the package's deployment floor), and a higher floor would make the package refuse to open
-    /// on every such device. It is a *floor*, not a recommendation: a deployment that links a newer SQLite (a Linux
-    /// server) should raise it through `SQLiteDatabase.Configuration.minimumVersion`. Apple back-ports security
-    /// fixes into its own library without changing the version number, so on Apple platforms the number understates
-    /// patch level.
+    /// This is the single constant to change. On Apple platforms the package uses the system SQLite. The floor was
+    /// checked on current macOS and on Ubuntu (SQLite 3.46.1); the SQLite version that macOS 14 and iOS 17 carry has
+    /// not been verified, and a library below the floor makes the package refuse to open (it fails closed). It is a
+    /// *floor*, not a recommendation: a deployment that links a newer SQLite (a Linux server) should raise it through
+    /// `SQLiteDatabase.Configuration.minimumVersion`. Apple back-ports security fixes into its own library without
+    /// changing the version number, so on Apple platforms the number understates patch level.
     public static let minimumSupported: Int32 = 3_043_000
 
     /// The linked library's `sqlite3_libversion_number()`.

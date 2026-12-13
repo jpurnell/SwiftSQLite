@@ -91,8 +91,8 @@ public actor SQLiteDatabase {
         /// The row id of the most recent insert on this connection.
         public let lastInsertRowID: Int64
 
-        /// Creates a result.
-        public init(changes: Int, lastInsertRowID: Int64) {
+        /// Creates a result. Internal since 1.0.0: only the package builds one.
+        init(changes: Int, lastInsertRowID: Int64) {
             self.changes = changes
             self.lastInsertRowID = lastInsertRowID
         }

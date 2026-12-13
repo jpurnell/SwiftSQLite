@@ -42,7 +42,6 @@ enum.case SQLiteValue.real(_:) :: case real(Double)
 enum.case SQLiteValue.text(_:) :: case text(String)
 func.op SQL.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
 func.op SQL.+(_:_:) :: static func + (lhs: SQL, rhs: SQL) -> SQL
-func.op SQLIdentifier.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
 func.op SQLiteDatabase.Configuration.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
 func.op SQLiteDatabase.Configuration.Access.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
 func.op SQLiteDatabase.Configuration.Journal.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
@@ -55,9 +54,7 @@ func.op SQLiteValue.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrow
 init SQL.init(extendedGraphemeClusterLiteral:) :: init(extendedGraphemeClusterLiteral value: Self.StringLiteralType)
 init SQL.init(stringLiteral:) :: init(stringLiteral value: StaticString)
 init SQL.init(unicodeScalarLiteral:) :: init(unicodeScalarLiteral value: Self.ExtendedGraphemeClusterLiteralType)
-init SQLIdentifier.init(_:) :: init(_ name: String) throws(SQLiteError)
 init SQLiteDatabase.Configuration.init() :: init()
-init SQLiteDatabase.ExecutionResult.init(changes:lastInsertRowID:) :: init(changes: Int, lastInsertRowID: Int64)
 init SQLiteDatabase.init(path:configuration:) :: convenience init(path: URL, configuration: Configuration = Configuration()) throws(SQLiteError)
 init SQLiteMigration.init(version:name:apply:) :: init(version: Int, name: String, apply: @escaping @Sendable (isolated SQLiteDatabase) throws(SQLiteError) -> Void)
 init SQLiteMigration.init(version:name:steps:) :: init(version: Int, name: String, steps: [SQL])
@@ -104,7 +101,6 @@ method SQLiteRow.text(_:) :: func text(_ column: Int) throws(SQLiteError) -> Str
 method SQLiteRow.text(_:) :: func text(_ name: String) throws(SQLiteError) -> String
 method SQLiteValue.sqliteValue() :: func sqliteValue() throws(SQLiteError) -> SQLiteValue
 property SQL.text :: let text: String
-property SQLIdentifier.name :: let name: String
 property SQLiteDatabase.Configuration.access :: var access: Access
 property SQLiteDatabase.Configuration.busyTimeout :: var busyTimeout: Duration
 property SQLiteDatabase.Configuration.createParentDirectories :: var createParentDirectories: Bool
@@ -125,7 +121,6 @@ property SQLiteRow.columnNames :: let columnNames: [String]
 property SQLiteRow.values :: let values: [SQLiteValue]
 protocol SQLiteBindable :: protocol SQLiteBindable : Sendable
 struct SQL :: struct SQL
-struct SQLIdentifier :: struct SQLIdentifier
 struct SQLiteDatabase.Configuration :: struct Configuration
 struct SQLiteDatabase.ExecutionResult :: struct ExecutionResult
 struct SQLiteMigration :: struct SQLiteMigration

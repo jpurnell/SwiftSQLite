@@ -9,6 +9,7 @@
 # which must equal the committed inventory in project/api/, so an addition is a visible edit and a removal is a loud one.
 # (3) No public declaration names a type from the system SQLite module (SQLite3, CSwiftSQLite), and no source file re-exports one
 # with `@_exported`: the dependencies stay internal, so their versions do not leak into this package's contract.
+# Each line of project/api/breakage-allowlist.txt is an approved break; a line starting with # is a comment saying why.
 # Run it before tagging. A removal or changed signature needs a major version and a "### Breaking" heading under
 # [Unreleased] in CHANGELOG.md.
 set -euo pipefail
@@ -88,7 +89,10 @@ fi
 
 if [ "$mode" = "compare" ] && [ -n "$baseline" ]; then
   args=(--baseline-dir "$graph/baseline")
-  [ -s "$ALLOWLIST" ] && args+=(--breakage-allowlist-path "$ALLOWLIST")
+  # The digester reads every line as an entry and has no comment syntax, so the comments that say why each entry is allowed
+  # are removed before it sees the file.
+  grep -v '^#' "$ALLOWLIST" | grep -v '^[[:space:]]*$' > "$graph/allowlist.txt" || true
+  [ -s "$graph/allowlist.txt" ] && args+=(--breakage-allowlist-path "$graph/allowlist.txt")
   swift package diagnose-api-breaking-changes "$baseline" "${args[@]}" || status=1
 fi
 [ "$status" -eq 0 ] && echo "API check passed."

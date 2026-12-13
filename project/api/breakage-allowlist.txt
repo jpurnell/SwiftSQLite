@@ -1,0 +1,5 @@
+# Approved breakage against 0.2.1, owner decision D2 (amended) of 2026-12-13. One entry per line; nothing else may be listed.
+# SQLIdentifier: no API accepted one, so it froze a promise with no content. SQLiteError.invalidIdentifier stays public (SwiftDiagnosticsHub switches on it).
+API breakage: struct SQLIdentifier has been removed
+# ExecutionResult.init: only the package builds an ExecutionResult; no dependent constructs one. The type and its two properties stay public.
+API breakage: constructor SQLiteDatabase.ExecutionResult.init(changes:lastInsertRowID:) has been removed
