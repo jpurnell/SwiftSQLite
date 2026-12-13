@@ -28,7 +28,7 @@ One shared, dependency-free Swift 6 wrapper over the system SQLite library. It o
 - **Testing:** Swift Testing framework
 - **Concurrency:** Swift 6 strict concurrency throughout
 - **Tools version:** swift-tools-version 6.2 (the oldest manifest every host in the portfolio resolves)
-- **Platforms:** macOS 14, iOS 17, watchOS 10, tvOS 17, visionOS 1; Linux written, UNVERIFIED
+- **Platforms:** macOS 14, iOS 17, watchOS 10, tvOS 17, visionOS 1; verified: macOS and Linux (Ubuntu x86_64); iOS, watchOS, tvOS and visionOS declared and never built
 - **Dependencies:** none at runtime (system SQLite: `SQLite3` on Apple, the `CSwiftSQLite` system library on Linux); `swift-docc-plugin` for documentation only
 
 ### Module Structure
@@ -37,7 +37,8 @@ One shared, dependency-free Swift 6 wrapper over the system SQLite library. It o
 Sources/SwiftSQLite/           SQLiteDatabase (actor), SQL, SQLiteValue, SQLiteRow, SQLiteMigration, SQLiteError, SQLiteVersion, file permissions
 Sources/CSwiftSQLite/          system-library target, linked on Linux only
 Sources/SwiftSQLiteTesting/    TemporaryDatabase, BusyLock, corrupt-file helpers (test targets only)
-Tests/SwiftSQLiteTests/        contract suite, fault injection, permissions, migrations
+Tests/SwiftSQLiteTests/        contract suite, fault injection, permissions, migrations, backup, concurrent open, public contract, manifest policy, format pins
+project/api/                   committed public symbol lists and the breakage allowlist (scripts/check-api.sh)
 ```
 
 ### Key Types
@@ -49,7 +50,9 @@ Tests/SwiftSQLiteTests/        contract suite, fault injection, permissions, mig
 | `SQLiteRow` / `SQLiteValue` | Typed rows copied out of the statement; the five storage classes |
 | `SQLiteMigration` | One numbered schema step, applied on `PRAGMA user_version` |
 | `SQLiteError` | The single typed error |
-| `SQLiteVersion` | The minimum-version floor and its check |
+| `SQLiteVersion` | The minimum-version floor, the linked version and its check (all public) |
+| `SQLiteDatabase.backup(to:)` | A consistent copy into a private directory, linked into place; never overwrites |
+| `SwiftSQLiteTesting` | `TemporaryDatabase`, `BusyLock`, `CorruptFile`, `migrate(_:upTo:)`; frozen with the library |
 
 ### Data Flow
 
@@ -65,7 +68,7 @@ caller -> `SQL` literal + `[any SQLiteBindable]` -> prepared and bound statement
 2. Literal-only SQL; no query builder, no ORM, no observation (the line that keeps this from becoming a worse GRDB).
 3. WAL + `synchronous = FULL` by default; a rebuildable cache may opt into `.normal`.
 4. Times: INTEGER milliseconds since the epoch by default; REAL seconds is an explicit choice. A date that does not fit throws.
-5. **Confirmed by the owner 2026-11-09 ("3.43.0 is fine for now").** Minimum SQLite version 3.43.0, one constant, checked at open before anything is created. It is the highest floor the macOS 14 / iOS 17 system library is believed to meet; a deployment that controls its library raises it via `Configuration.minimumVersion`. The owner asked for "very recent"; the tension with the OS floors is recorded in the CHANGELOG.
+5. **Confirmed by the owner 2026-11-09 ("3.43.0 is fine for now").** Minimum SQLite version 3.43.0, one constant, checked at open before anything is created. It was chosen from recollection as a floor the macOS 14 / iOS 17 system library would meet; that is unverified, and the floor was verified only on current macOS and Ubuntu (3.46.1); a deployment that controls its library raises it via `Configuration.minimumVersion`. The owner asked for "very recent"; the tension with the OS floors is recorded in the CHANGELOG.
 6. The single `nonisolated(unsafe)` handle stays because isolated deinit needs macOS 15.4 (tried, does not compile at the macOS 14 floor).
 7. No store protocol in this package: domain protocols and their in-memory twins stay in the domain packages.
 
@@ -81,13 +84,17 @@ caller -> `SQL` literal + `[any SQLiteBindable]` -> prepared and bound statement
 - [x] SQLiteDatabase, typed rows, transactions, migrations, file permissions, read-only mode
 - [x] Fault-injection tests (busy, corrupt, truncated step), permissions tests, migration tests
 - [x] SwiftSQLiteTesting product
-- [ ] Linux: written but UNVERIFIED (no Linux run has been made)
-- [ ] macOS 14 / iOS 17 system SQLite version: UNVERIFIED (floor chosen from recollection, see CHANGELOG)
+- [x] `backup(to:)`, the concurrent-first-open fix (0.2.0, 0.2.1)
+- [x] Linux verified on Ubuntu x86_64, Swift 6.4.3, SQLite 3.46.1 (2026-12-02; again at 1.0.0, 111 tests, 2026-12-13)
+- [x] 1.0.0 (2026-12-13): API frozen on purpose (`project/api/`, `scripts/check-api.sh`, DocC "Stability"), `SQLIdentifier` and `ExecutionResult.init` made internal, closed-enum, manifest-policy and format-pin tests, fixtures written by 0.2.1
+- [ ] macOS 14 / iOS 17 system SQLite version: UNVERIFIED (floor chosen from recollection, see CHANGELOG); the docs say so and claim nothing
+- [ ] iOS, watchOS, tvOS, visionOS: floors declared in the manifest, never built
 
 ### What's Next
-- [ ] Linux CI (a Swift 6.2 container with `libsqlite3-dev`); host to be decided
-- [ ] Migrate the portfolio's wrappers, SwiftDiagnosticsHub first, VaultMCP last (separate work in each repository)
-- [ ] ADR for the shared wrapper; `shared_packages.md` entry at first release
+- [ ] Repin the four dependents to 1.0.0 (each in its own release: SwiftEnrollment 1.0.1, SwiftPasskeyServer, SwiftMCPServer, SwiftDiagnosticsHub; a `from: "0.2.1"` requirement cannot reach 1.0.0)
+- [ ] Linux CI (a Swift 6.2 container with `libsqlite3-dev`); host to be decided. Linux is run by hand on Starscream until then
+- [ ] Migrate the other portfolio wrappers (SwiftPushHub, SwiftPush, FleetWatch, VaultMCP; separate work in each repository)
+- [ ] ADR for the shared wrapper; `shared_packages.md` entry
 
 ---
 
@@ -124,17 +131,19 @@ This principle is operationalized in the **Adversarial Review** step of `design_
 ## Roadmap
 
 ### Phase 1: The package
-- [x] 0.1.0 content (unreleased)
+- [x] 0.1.0 (2026-11-09), 0.2.0 and 0.2.1 (2026-12-02)
+- [x] 1.0.0 (2026-12-13), approved plan: `project/plans/upcoming/OneZeroOnePager.md`
 
 ### Phase 2: Adoption
-- [ ] SwiftDiagnosticsHub, SwiftPushHub, SwiftPush, FleetWatch, VaultMCP, optionally swift-oauth
+- [x] ~~SwiftDiagnosticsHub~~ has adopted it, and so have SwiftEnrollment, SwiftPasskeyServer and SwiftMCPServer, which this list did not name (their manifests, read 2026-12-13; all four still require 0.2.1 up to 1.0.0)
+- [ ] SwiftPushHub, SwiftPush, FleetWatch, VaultMCP, optionally swift-oauth (not started)
 
 ### Future
 - A reader pool under WAL for read-heavy servers
 - `RETURNING` and a Codable JSON-column helper
-- Online backup and an integrity-check health probe
+- ~~Online backup and an integrity-check health probe~~ shipped: `backup(to:)` (0.2.0) and `integrityCheck()` are public API in 1.0.0.
 - FTS5 convenience if a second project needs search
 
 ---
 
-**Last Updated:** 2026-12-02 (0.2.1 released: journal-mode setup retries on `busy` until the busy timeout, found by the SwiftMCPServer session, red first; 0.2.0 released: `backup(to:)` added, red first; Linux verified on Ubuntu x86_64 / Swift 6.4.3 / SQLite 3.46.1; README corrected: SwiftDiagnosticsHub and SwiftEnrollment had adopted the package, and it said none had) / 2026-11-09 (released as 0.1.0, GitHub repository created; initial fill from the approved proposal, reconciled against the 0.1.0 code: core, migrations, testing product and docs shipped; Linux and the macOS 14 system SQLite version remain UNVERIFIED)
+**Last Updated:** 2026-12-13 (1.0.0: docs reconciled against the code: the Linux "UNVERIFIED" lines and "0.1.0 content (unreleased)" replaced with what was run, the Key Types and Current Status updated for `backup(to:)`, the API freeze, the test products and the repin work, shipped roadmap items struck through, the macOS 14 SQLite version left UNVERIFIED and not claimed) / 2026-12-02 (0.2.1 released: journal-mode setup retries on `busy` until the busy timeout, found by the SwiftMCPServer session, red first; 0.2.0 released: `backup(to:)` added, red first; Linux verified on Ubuntu x86_64 / Swift 6.4.3 / SQLite 3.46.1; README corrected: SwiftDiagnosticsHub and SwiftEnrollment had adopted the package, and it said none had) / 2026-11-09 (released as 0.1.0, GitHub repository created; initial fill from the approved proposal, reconciled against the 0.1.0 code: core, migrations, testing product and docs shipped; Linux and the macOS 14 system SQLite version remain UNVERIFIED)

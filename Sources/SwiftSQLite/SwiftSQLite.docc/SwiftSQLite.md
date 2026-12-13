@@ -36,3 +36,7 @@ no query builder and no observation.
 ### Errors
 
 - ``SQLiteError``
+
+### What 1.0 promises
+
+- <doc:Stability>

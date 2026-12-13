@@ -3,10 +3,17 @@
 One small, dependency-free Swift 6 wrapper over the system SQLite library, for the stores that every project in the portfolio
 otherwise re-implements.
 
-Status: 0.2.1, released 2026-12-02 (fixes a `busy` failure when two connections open one new database together; 0.2.0, the same day, added `backup(to:)`; 0.1.0 was 2026-11-09). Used by SwiftDiagnosticsHub and SwiftEnrollment (each lists it in
-its `Package.swift`, checked 2026-12-02); SwiftPasskeyServer's SQLite store (0.13.0) is the next. Apple platforms are built and tested (macOS 27
-toolchain, Swift 6.4). **Linux is verified as of 2026-12-02**: the whole suite (90 tests, including `backup(to:)` and the concurrent first open) passed on Ubuntu x86_64 with Swift
-6.4.3 and system SQLite 3.46.1. The system SQLite shipped with macOS 14 and iOS 17 is still unverified (see the version floor below).
+Status: 1.0.0, 2026-12-13. From 1.0.0 the public API is frozen on purpose and the package follows Semantic Versioning: see the
+DocC article "Stability" (`Sources/SwiftSQLite/SwiftSQLite.docc/Stability.md`) for what is frozen, the on-disk contract and which
+changes cost a major version, and `project/api/` for the committed list of public symbols. Releases before it: 0.2.1 (2026-12-02, fixes a `busy` failure when two connections open one new database together), 0.2.0 (the same day, added `backup(to:)`) and 0.1.0 (2026-11-09).
+Used by SwiftEnrollment, SwiftPasskeyServer, SwiftMCPServer and SwiftDiagnosticsHub; each lists it in its `Package.swift` (checked 2026-12-13) and moves to 1.0.0 in its own release.
+**Verified platforms: macOS and Linux.** The whole suite (111 tests) passes on macOS (arm64, macOS 27 SDK, SQLite 3.54.0) and on Ubuntu x86_64 with Swift 6.4.3 and
+system SQLite 3.46.1. See Platforms for what is not verified.
+
+## Install
+
+Add `https://github.com/jpurnell/SwiftSQLite.git` as a dependency at version 1.0.0 or later (a range that admits every 1.x release), and add the
+`SwiftSQLite` product to your target. Add `SwiftSQLiteTesting` to test targets only.
 
 ## Why
 
@@ -29,10 +36,11 @@ table) keep only their SQL and their row mapping.
   file newer than the code, and adopts an existing unversioned database through an idempotent first migration.
 - The library refuses to open below a minimum SQLite version, checked with `sqlite3_libversion_number()` before anything is created.
   The floor is one constant, `SQLiteVersion.minimumSupported` (3.43.0), and a deployment can raise it with
-  `Configuration.minimumVersion`. It is 3.43.0 rather than something newer because that is what macOS 14 and iOS 17 are believed to
-  ship; a higher floor would refuse to open on every such device. Apple back-ports security fixes into its library without changing the
-  version number, so on Apple platforms the number understates patch level. A server that links a current SQLite (Linux) should raise
-  the floor. As of 2026-11 the current release is 3.54.1, and SQLite 3.53.2 fixed two FTS5 memory-corruption CVEs.
+  `Configuration.minimumVersion`. Apple platforms use the system SQLite. The 3.43.0 floor was verified on current macOS and on Ubuntu
+  (SQLite 3.46.1); **the SQLite version that macOS 14 and iOS 17 ship has not been verified**, and the package fails closed (it refuses to open) if the
+  system library is below the floor. Apple back-ports security fixes into its library without changing the version number, so on Apple platforms the number understates patch level.
+  A server that links a current SQLite (Linux) should raise the floor. As of 2026-11 the current release is 3.54.1, and SQLite 3.53.2 fixed two FTS5 memory-corruption CVEs.
+  The linked version is public: `SQLiteVersion.libraryVersionNumber` and `SQLiteVersion.dotted(_:)`.
 
 ## Use
 
@@ -62,21 +70,19 @@ is only available in macOS 15.4.0 or newer").
 
 ## Platforms
 
-macOS 14, iOS 17, watchOS 10, tvOS 17, visionOS 1, on the SDK's `SQLite3`. Linux uses the `CSwiftSQLite` system-library target
-(`libsqlite3-dev`); it is written and compile-checked only as far as the Apple toolchain allows, and is **unverified**.
+**Verified:** macOS (arm64, the macOS 27 SDK's SQLite 3.54.0) and Linux (Ubuntu x86_64, Swift 6.4.3, SQLite 3.46.1, 2026-12-13). On Apple platforms the package imports the
+SDK's `SQLite3` and the manifest names no provider. On Linux it uses the `CSwiftSQLite` system-library target (pkg-config `sqlite3`), so the host needs
+`libsqlite3-dev`.
 
-## Migration guide for the portfolio's existing wrappers
+**Not verified:** the manifest declares floors of macOS 14, iOS 17, watchOS 10, tvOS 17 and visionOS 1, and raising one is a major release. Only macOS has been built and
+run. iOS, watchOS, tvOS and visionOS have never been built, macOS 14 has not been run (see the version floor above), and Android, musl and other Linux distributions have not been tried.
 
-SwiftDiagnosticsHub and SwiftEnrollment have adopted the package; the table below is the original plan and is not kept current per project. Each project adopts the package one store at a time, behind its existing domain protocol. Migration
-1 of each is its current idempotent `CREATE TABLE IF NOT EXISTS` script, which is a no-op on a deployed file and stamps version 1.
+## Who uses it
 
-| Project | What it deletes | What replaces it | Notes |
-|---|---|---|---|
-| SwiftDiagnosticsHub (first) | `run`, `SQLValue`, `Row`, `SQLITE_TRANSIENT`, the open/pragma code, `milliseconds`, ad-hoc `BEGIN/COMMIT` | `SQLiteDatabase`, `migrate([v1])`, `transaction {}` | its contract suite proves behaviour is preserved |
-| SwiftPushHub (5 stores) | five copies of open/query/`SQLITE_TRANSIENT`/`milliseconds`, interpolated `LIMIT`/`IN` | `db.query(..., [Int, Date])` | numbers move from text-bound to integer-bound; test against a copy of the live file; back up before cutover |
-| SwiftPush (and the send-cli copy) | `SQLiteDeviceRegistry`'s open/query plumbing | `SQLiteDatabase` (foreign keys on by default) | the send-cli copy becomes a dependency, not a file copy |
-| FleetWatch (and FleetWatch-infoplist) | `SQLiteDatabase.swift` (the enum), the open/execute/query code of `FleetStore` and `MachineRegistry` | `SQLiteDatabase`, `fileMode: 0o600`, REAL seconds via `SQLiteTimeStorage.realSeconds` | the JSON `documents` helpers stay in FleetWatch; reconcile the `-infoplist` copy first (it is behind) |
-| VaultMCP (last) | `DatabaseHandle`, the manual bind/column code, `withTransaction`, the migration loop (not its steps), its `SQLiteError` | `SQLiteDatabase(access: .readOnly)`, `migrate` | highest risk: 1,325 lines, FTS5, and a synchronous class that becomes an actor, so call sites become `async`; opts into `synchronous: .normal` for its rebuildable index |
+SwiftEnrollment, SwiftPasskeyServer, SwiftMCPServer and SwiftDiagnosticsHub (read from their `Package.swift` on 2026-12-13). Their current requirement is
+`0.2.1` up to 1.0.0, so each needs a one-line manifest edit to take 1.0.0; that is a release of its own in each repository. SwiftPasskeyServer's public
+`SQLitePasskeyStore.init(path:configuration:)` takes a `SQLiteDatabase.Configuration`, which is why this package reached 1.0 first. The wrappers of the
+other projects (SwiftPushHub, SwiftPush, FleetWatch, VaultMCP) are not migrated; see `project/master_plan.md`.
 
 ## Documentation
 

@@ -2,7 +2,7 @@
 
 **Purpose:** Scannable inventory of what this project can do — feature areas, key types, external interfaces, and application domains.
 
-**Last reviewed:** 2026-11-09
+**Last reviewed:** 2026-12-13 (`SQLIdentifier` is internal since 1.0.0)
 
 > **Format reference:** See `development-guidelines/rules/capability_map.md` for field definitions,
 > naming conventions, and maintenance rules.
@@ -17,7 +17,7 @@
 
 ## Statements and values
 
-**Key types:** `SQL`, `SQLIdentifier`, `SQLiteValue`, `SQLiteBindable`, `SQLiteRow`, `SQLiteTimeStorage`
+**Key types:** `SQL`, `SQLiteValue`, `SQLiteBindable`, `SQLiteRow`, `SQLiteTimeStorage`
 **Interfaces:** internal library
 **Applications:** literal-only SQL, bound parameters, typed row reads by storage class, millisecond or REAL-second time storage.
 
