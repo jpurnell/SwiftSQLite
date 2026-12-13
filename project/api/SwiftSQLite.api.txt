@@ -1,0 +1,139 @@
+class SQLiteDatabase :: actor SQLiteDatabase
+enum SQLiteDatabase.Configuration.Access :: enum Access
+enum SQLiteDatabase.Configuration.Journal :: enum Journal
+enum SQLiteDatabase.Configuration.Synchronous :: enum Synchronous
+enum SQLiteError :: enum SQLiteError
+enum SQLiteTimeStorage :: enum SQLiteTimeStorage
+enum SQLiteValue :: enum SQLiteValue
+enum SQLiteVersion :: enum SQLiteVersion
+enum.case SQLiteDatabase.Configuration.Access.readOnly :: case readOnly
+enum.case SQLiteDatabase.Configuration.Access.readWrite :: case readWrite
+enum.case SQLiteDatabase.Configuration.Journal.delete :: case delete
+enum.case SQLiteDatabase.Configuration.Journal.unchanged :: case unchanged
+enum.case SQLiteDatabase.Configuration.Journal.wal :: case wal
+enum.case SQLiteDatabase.Configuration.Synchronous.full :: case full
+enum.case SQLiteDatabase.Configuration.Synchronous.normal :: case normal
+enum.case SQLiteError.bind(index:message:) :: case bind(index: Int, message: String)
+enum.case SQLiteError.busy(message:) :: case busy(message: String)
+enum.case SQLiteError.cannotOpen(path:code:message:) :: case cannotOpen(path: String, code: Int32, message: String)
+enum.case SQLiteError.closed :: case closed
+enum.case SQLiteError.constraint(message:extendedCode:) :: case constraint(message: String, extendedCode: Int32)
+enum.case SQLiteError.invalidIdentifier(_:) :: case invalidIdentifier(String)
+enum.case SQLiteError.invalidMigrations(_:) :: case invalidMigrations(String)
+enum.case SQLiteError.locked(message:) :: case locked(message: String)
+enum.case SQLiteError.migrationFailed(version:message:) :: case migrationFailed(version: Int, message: String)
+enum.case SQLiteError.nestedTransaction :: case nestedTransaction
+enum.case SQLiteError.noSuchColumn(_:) :: case noSuchColumn(String)
+enum.case SQLiteError.notADatabase(message:) :: case notADatabase(message: String)
+enum.case SQLiteError.permissions(path:message:) :: case permissions(path: String, message: String)
+enum.case SQLiteError.prepare(message:) :: case prepare(message: String)
+enum.case SQLiteError.readOnly(message:) :: case readOnly(message: String)
+enum.case SQLiteError.schemaTooNew(stored:supported:) :: case schemaTooNew(stored: Int, supported: Int)
+enum.case SQLiteError.step(code:message:) :: case step(code: Int32, message: String)
+enum.case SQLiteError.typeMismatch(column:expected:) :: case typeMismatch(column: Int, expected: String)
+enum.case SQLiteError.valueOutOfRange(_:) :: case valueOutOfRange(String)
+enum.case SQLiteError.versionTooOld(found:required:) :: case versionTooOld(found: Int32, required: Int32)
+enum.case SQLiteTimeStorage.integerMilliseconds :: case integerMilliseconds
+enum.case SQLiteTimeStorage.realSeconds :: case realSeconds
+enum.case SQLiteValue.blob(_:) :: case blob([UInt8])
+enum.case SQLiteValue.integer(_:) :: case integer(Int64)
+enum.case SQLiteValue.null :: case null
+enum.case SQLiteValue.real(_:) :: case real(Double)
+enum.case SQLiteValue.text(_:) :: case text(String)
+func.op SQL.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQL.+(_:_:) :: static func + (lhs: SQL, rhs: SQL) -> SQL
+func.op SQLIdentifier.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQLiteDatabase.Configuration.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQLiteDatabase.Configuration.Access.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQLiteDatabase.Configuration.Journal.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQLiteDatabase.Configuration.Synchronous.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQLiteDatabase.ExecutionResult.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQLiteError.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQLiteRow.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQLiteTimeStorage.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQLiteValue.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+init SQL.init(extendedGraphemeClusterLiteral:) :: init(extendedGraphemeClusterLiteral value: Self.StringLiteralType)
+init SQL.init(stringLiteral:) :: init(stringLiteral value: StaticString)
+init SQL.init(unicodeScalarLiteral:) :: init(unicodeScalarLiteral value: Self.ExtendedGraphemeClusterLiteralType)
+init SQLIdentifier.init(_:) :: init(_ name: String) throws(SQLiteError)
+init SQLiteDatabase.Configuration.init() :: init()
+init SQLiteDatabase.ExecutionResult.init(changes:lastInsertRowID:) :: init(changes: Int, lastInsertRowID: Int64)
+init SQLiteDatabase.init(path:configuration:) :: convenience init(path: URL, configuration: Configuration = Configuration()) throws(SQLiteError)
+init SQLiteMigration.init(version:name:apply:) :: init(version: Int, name: String, apply: @escaping @Sendable (isolated SQLiteDatabase) throws(SQLiteError) -> Void)
+init SQLiteMigration.init(version:name:steps:) :: init(version: Int, name: String, steps: [SQL])
+init SQLiteRow.init(columnNames:values:) :: init(columnNames: [String], values: [SQLiteValue])
+method SQLiteBindable.sqliteValue() :: func sqliteValue() throws(SQLiteError) -> SQLiteValue
+method SQLiteDatabase.assertIsolated(_:file:line:) :: @backDeployed(before: macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0)
+nonisolated func assertIsolated(_ message: @autoclosure () -> String = String(), file: StaticString = #fileID, line: UInt = #line)
+method SQLiteDatabase.assumeIsolated(_:file:line:) :: nonisolated func assumeIsolated<T>(_ operation: (isolated Self) throws -> T, file: StaticString = #fileID, line: UInt = #line) rethrows -> T where T : Sendable
+method SQLiteDatabase.backup(to:fileMode:directoryMode:) :: func backup(to destination: URL, fileMode: Int = 0o600, directoryMode: Int = 0o700) throws(SQLiteError)
+method SQLiteDatabase.close() :: func close()
+method SQLiteDatabase.columnNames(table:) :: func columnNames(table: String) throws(SQLiteError) -> [String]
+method SQLiteDatabase.execute(_:_:) :: @discardableResult func execute(_ sql: SQL, _ parameters: [any SQLiteBindable] = []) throws(SQLiteError) -> ExecutionResult
+method SQLiteDatabase.executeScript(_:) :: func executeScript(_ sql: SQL) throws(SQLiteError)
+method SQLiteDatabase.first(_:_:map:) :: func first<T>(_ sql: SQL, _ parameters: [any SQLiteBindable] = [], map: @Sendable (SQLiteRow) throws(SQLiteError) -> T) throws(SQLiteError) -> T? where T : Sendable
+method SQLiteDatabase.integrityCheck() :: func integrityCheck() throws(SQLiteError) -> [String]
+method SQLiteDatabase.journalMode() :: func journalMode() throws(SQLiteError) -> String
+method SQLiteDatabase.migrate(_:) :: @discardableResult func migrate(_ migrations: [SQLiteMigration]) throws(SQLiteError) -> [Int]
+method SQLiteDatabase.preconditionIsolated(_:file:line:) :: @backDeployed(before: macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0)
+nonisolated func preconditionIsolated(_ message: @autoclosure () -> String = String(), file: StaticString = #fileID, line: UInt = #line)
+method SQLiteDatabase.query(_:_:) :: func query(_ sql: SQL, _ parameters: [any SQLiteBindable] = []) throws(SQLiteError) -> [SQLiteRow]
+method SQLiteDatabase.query(_:_:map:) :: func query<T>(_ sql: SQL, _ parameters: [any SQLiteBindable] = [], map: @Sendable (SQLiteRow) throws(SQLiteError) -> T) throws(SQLiteError) -> [T] where T : Sendable
+method SQLiteDatabase.tableNames() :: func tableNames() throws(SQLiteError) -> [String]
+method SQLiteDatabase.transaction(_:) :: func transaction<T>(_ body: @Sendable (isolated SQLiteDatabase) throws(SQLiteError) -> T) throws(SQLiteError) -> T where T : Sendable
+method SQLiteDatabase.userVersion() :: func userVersion() throws(SQLiteError) -> Int
+method SQLiteDatabase.withSerialExecutor(_:) :: nonisolated func withSerialExecutor<T, E>(_ operation: (any SerialExecutor) throws(E) -> T) throws(E) -> T where E : Error, T : ~Copyable
+method SQLiteDatabase.withSerialExecutor(_:) :: nonisolated func withSerialExecutor<T, E>(_ operation: nonisolated(nonsending) (any SerialExecutor) async throws(E) -> T) async throws(E) -> T where E : Error, T : ~Copyable
+method SQLiteRow.blob(_:) :: func blob(_ column: Int) throws(SQLiteError) -> [UInt8]
+method SQLiteRow.blob(_:) :: func blob(_ name: String) throws(SQLiteError) -> [UInt8]
+method SQLiteRow.bool(_:) :: func bool(_ column: Int) throws(SQLiteError) -> Bool
+method SQLiteRow.bool(_:) :: func bool(_ name: String) throws(SQLiteError) -> Bool
+method SQLiteRow.date(_:as:) :: func date(_ column: Int, as storage: SQLiteTimeStorage = .integerMilliseconds) throws(SQLiteError) -> Date
+method SQLiteRow.date(_:as:) :: func date(_ name: String, as storage: SQLiteTimeStorage = .integerMilliseconds) throws(SQLiteError) -> Date
+method SQLiteRow.int(_:) :: func int(_ column: Int) throws(SQLiteError) -> Int
+method SQLiteRow.int(_:) :: func int(_ name: String) throws(SQLiteError) -> Int
+method SQLiteRow.integer(_:) :: func integer(_ column: Int) throws(SQLiteError) -> Int64
+method SQLiteRow.integer(_:) :: func integer(_ name: String) throws(SQLiteError) -> Int64
+method SQLiteRow.isNull(_:) :: func isNull(_ column: Int) -> Bool
+method SQLiteRow.isNull(_:) :: func isNull(_ name: String) -> Bool
+method SQLiteRow.optional(_:_:) :: func optional<T>(_ column: Int, _ read: (SQLiteRow, Int) throws(SQLiteError) -> T) throws(SQLiteError) -> T?
+method SQLiteRow.optional(_:_:) :: func optional<T>(_ name: String, _ read: (SQLiteRow, Int) throws(SQLiteError) -> T) throws(SQLiteError) -> T?
+method SQLiteRow.real(_:) :: func real(_ column: Int) throws(SQLiteError) -> Double
+method SQLiteRow.real(_:) :: func real(_ name: String) throws(SQLiteError) -> Double
+method SQLiteRow.text(_:) :: func text(_ column: Int) throws(SQLiteError) -> String
+method SQLiteRow.text(_:) :: func text(_ name: String) throws(SQLiteError) -> String
+method SQLiteValue.sqliteValue() :: func sqliteValue() throws(SQLiteError) -> SQLiteValue
+property SQL.text :: let text: String
+property SQLIdentifier.name :: let name: String
+property SQLiteDatabase.Configuration.access :: var access: Access
+property SQLiteDatabase.Configuration.busyTimeout :: var busyTimeout: Duration
+property SQLiteDatabase.Configuration.createParentDirectories :: var createParentDirectories: Bool
+property SQLiteDatabase.Configuration.directoryMode :: var directoryMode: Int
+property SQLiteDatabase.Configuration.fileMode :: var fileMode: Int?
+property SQLiteDatabase.Configuration.foreignKeys :: var foreignKeys: Bool
+property SQLiteDatabase.Configuration.journal :: var journal: Journal
+property SQLiteDatabase.Configuration.minimumVersion :: var minimumVersion: Int32
+property SQLiteDatabase.Configuration.synchronous :: var synchronous: Synchronous
+property SQLiteDatabase.ExecutionResult.changes :: let changes: Int
+property SQLiteDatabase.ExecutionResult.lastInsertRowID :: let lastInsertRowID: Int64
+property SQLiteError.description :: var description: String { get }
+property SQLiteError.localizedDescription :: var localizedDescription: String { get }
+property SQLiteError.resultCode :: var resultCode: Int32? { get }
+property SQLiteMigration.name :: let name: String
+property SQLiteMigration.version :: let version: Int
+property SQLiteRow.columnNames :: let columnNames: [String]
+property SQLiteRow.values :: let values: [SQLiteValue]
+protocol SQLiteBindable :: protocol SQLiteBindable : Sendable
+struct SQL :: struct SQL
+struct SQLIdentifier :: struct SQLIdentifier
+struct SQLiteDatabase.Configuration :: struct Configuration
+struct SQLiteDatabase.ExecutionResult :: struct ExecutionResult
+struct SQLiteMigration :: struct SQLiteMigration
+struct SQLiteRow :: struct SQLiteRow
+type.method SQL.placeholders(_:) :: static func placeholders(_ count: Int) -> SQL
+type.method SQLiteDatabase.inMemory(configuration:) :: static func inMemory(configuration: Configuration = Configuration()) throws(SQLiteError) -> SQLiteDatabase
+type.method SQLiteVersion.check(libraryVersion:minimum:) :: static func check(libraryVersion: Int32, minimum: Int32 = minimumSupported) throws(SQLiteError)
+type.method SQLiteVersion.dotted(_:) :: static func dotted(_ number: Int32) -> String
+type.property SQLiteDatabase.Configuration.defaultBusyTimeout :: static let defaultBusyTimeout: Duration
+type.property SQLiteVersion.libraryVersionNumber :: static var libraryVersionNumber: Int32 { get }
+type.property SQLiteVersion.minimumSupported :: static let minimumSupported: Int32

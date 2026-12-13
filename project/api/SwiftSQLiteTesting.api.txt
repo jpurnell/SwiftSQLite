@@ -1,0 +1,12 @@
+class BusyLock :: final class BusyLock
+class TemporaryDatabase :: final class TemporaryDatabase
+enum CorruptFile :: enum CorruptFile
+init TemporaryDatabase.init(configuration:) :: init(configuration: SQLiteDatabase.Configuration = .init()) throws(SQLiteError)
+method BusyLock.release() :: func release() async throws(SQLiteError)
+method TemporaryDatabase.openAnother(configuration:) :: func openAnother(configuration: SQLiteDatabase.Configuration = .init()) throws(SQLiteError) -> SQLiteDatabase
+property TemporaryDatabase.database :: let database: SQLiteDatabase
+property TemporaryDatabase.directory :: let directory: URL
+property TemporaryDatabase.path :: let path: URL
+type.method BusyLock.acquire(on:) :: static func acquire(on path: URL) async throws(SQLiteError) -> BusyLock
+type.method CorruptFile.truncate(at:toLength:) :: static func truncate(at url: URL, toLength length: Int) throws(SQLiteError)
+type.method CorruptFile.writeNotADatabase(at:byteCount:) :: static func writeNotADatabase(at url: URL, byteCount: Int = 4096) throws(SQLiteError)
