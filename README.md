@@ -3,7 +3,7 @@
 One small, dependency-free Swift 6 wrapper over the system SQLite library, for the stores that every project in the portfolio
 otherwise re-implements.
 
-Status: 1.0.0, 2026-12-13. From 1.0.0 the public API is frozen on purpose and the package follows Semantic Versioning: see the
+Status: 1.1.0, 2026-12-17. From 1.0.0 the public API is frozen on purpose and the package follows Semantic Versioning: see the
 DocC article "Stability" (`Sources/SwiftSQLite/SwiftSQLite.docc/Stability.md`) for what is frozen, the on-disk contract and which
 changes cost a major version, and `project/api/` for the committed list of public symbols. Releases before it: 0.2.1 (2026-12-02, fixes a `busy` failure when two connections open one new database together), 0.2.0 (the same day, added `backup(to:)`) and 0.1.0 (2026-11-09).
 Used by SwiftEnrollment, SwiftPasskeyServer, SwiftMCPServer and SwiftDiagnosticsHub; each lists it in its `Package.swift` (checked 2026-12-13) and moves to 1.0.0 in its own release.

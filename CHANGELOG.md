@@ -2,9 +2,9 @@
 
 All notable changes to SwiftSQLite are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-17
 
-An additive release (1.1.0 under the policy in "Stability"): nothing public changes or goes away.
+An additive release under the policy in "Stability": nothing public changes or goes away.
 
 ### Added
 - `SQLiteDatabase.forEachRow(_:_:_:)`: visits a result one row at a time, so memory does not grow with its size. A failure after some rows throws; the body has already seen them.
@@ -103,6 +103,7 @@ A requirement of `from: "0.2.1"` means 0.2.1 up to 1.0.0 and cannot reach 1.0.0;
 - **Time storage default** is INTEGER milliseconds since the epoch; REAL seconds is the explicit `SQLiteTimeStorage.realSeconds`.
 - Linux is written (`CSwiftSQLite`, `#if canImport` branches) and UNVERIFIED.
 
+[1.1.0]: https://github.com/jpurnell/SwiftSQLite/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/jpurnell/SwiftSQLite/compare/0.2.1...1.0.0
 [0.2.1]: https://github.com/jpurnell/SwiftSQLite/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/jpurnell/SwiftSQLite/compare/0.1.0...0.2.0
