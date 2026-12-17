@@ -311,6 +311,36 @@ public actor SQLiteDatabase {
         return try map(row)
     }
 
+    /// Runs a query and hands each row to `body` as SQLite produces it, keeping none of them, so memory does not grow
+    /// with the size of the result. ``query(_:_:)`` is simpler when the whole result is wanted.
+    ///
+    /// `body` is synchronous and runs on this actor while the statement is open, so it cannot suspend. A failure after
+    /// some rows throws, and `body` has already seen those rows: discard what was built from them.
+    ///
+    /// Calling this from outside the actor needs a `@Sendable` body. Inside ``readTransaction(_:)`` or
+    /// ``transaction(_:)`` the body can add to local variables:
+    ///
+    /// ```swift
+    /// let db = try SQLiteDatabase.inMemory()
+    /// let total = try await db.readTransaction { db throws(SQLiteError) in
+    ///     var total = 0
+    ///     try db.forEachRow("SELECT 1 UNION ALL SELECT 2") { row throws(SQLiteError) in total += try row.int(0) }
+    ///     return total
+    /// }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - sql: the statement, as a literal.
+    ///   - parameters: the values for its `?` markers, in order.
+    ///   - body: called once for each row, in result order.
+    /// - Throws: ``SQLiteError``, including any `body` throws, which stops the walk.
+    public func forEachRow(
+        _ sql: SQL, _ parameters: [any SQLiteBindable] = [], _ body: (SQLiteRow) throws(SQLiteError) -> Void
+    ) throws(SQLiteError) {
+        let handle = try connection()
+        try SQLiteStatement.forEach(handle, sql.text, try Self.values(parameters), body)
+    }
+
     /// Runs DDL or a multi-statement script that takes no parameters.
     /// - Parameter sql: the script, as a literal.
     /// - Throws: ``SQLiteError``.
@@ -346,6 +376,37 @@ public actor SQLiteDatabase {
             throw error
         }
         return result
+    }
+
+    /// Runs `body` with one unchanging view of the file, without taking the write lock: under WAL, other connections
+    /// keep writing and `body` does not see what they commit. Use it for a long read made of several statements.
+    ///
+    /// The view is taken at the first statement `body` reads with. Writing inside `body` is refused with
+    /// ``SQLiteError/readOnly(message:)``. Like ``transaction(_:)``, `body` is synchronous and isolated to this actor.
+    ///
+    /// A view held for a long time stops the WAL file from being reset, so it grows until the view is released. In a
+    /// rollback-journal database the view blocks writers from committing.
+    /// - Throws: ``SQLiteError/nestedTransaction`` if a transaction is already open, otherwise whatever `body` throws.
+    public func readTransaction<T: Sendable>(
+        _ body: @Sendable (isolated SQLiteDatabase) throws(SQLiteError) -> T
+    ) throws(SQLiteError) -> T {
+        let handle = try connection()
+        guard !transactionOpen else { throw .nestedTransaction }
+        try SQLiteStatement.script(handle, "PRAGMA query_only = 1")
+        transactionOpen = true
+        let outcome = Result<T, SQLiteError> { () throws(SQLiteError) in
+            try SQLiteStatement.script(handle, "BEGIN DEFERRED")
+            return try body(self)
+        }
+        transactionOpen = false
+        // Nothing was written, so rolling back and committing are the same. SQLite may already have ended it itself.
+        // Both clean-up steps run before anything is thrown: the connection must not be left refusing writes.
+        let ended = Result<Void, SQLiteError> { () throws(SQLiteError) in
+            if sqlite3_get_autocommit(handle) == 0 { try SQLiteStatement.script(handle, "ROLLBACK") }
+        }
+        try SQLiteStatement.script(handle, "PRAGMA query_only = 0")
+        try ended.get()
+        return try outcome.get()
     }
 
     // MARK: - Introspection

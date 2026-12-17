@@ -69,6 +69,7 @@ method SQLiteDatabase.columnNames(table:) :: func columnNames(table: String) thr
 method SQLiteDatabase.execute(_:_:) :: @discardableResult func execute(_ sql: SQL, _ parameters: [any SQLiteBindable] = []) throws(SQLiteError) -> ExecutionResult
 method SQLiteDatabase.executeScript(_:) :: func executeScript(_ sql: SQL) throws(SQLiteError)
 method SQLiteDatabase.first(_:_:map:) :: func first<T>(_ sql: SQL, _ parameters: [any SQLiteBindable] = [], map: @Sendable (SQLiteRow) throws(SQLiteError) -> T) throws(SQLiteError) -> T? where T : Sendable
+method SQLiteDatabase.forEachRow(_:_:_:) :: func forEachRow(_ sql: SQL, _ parameters: [any SQLiteBindable] = [], _ body: (SQLiteRow) throws(SQLiteError) -> Void) throws(SQLiteError)
 method SQLiteDatabase.integrityCheck() :: func integrityCheck() throws(SQLiteError) -> [String]
 method SQLiteDatabase.journalMode() :: func journalMode() throws(SQLiteError) -> String
 method SQLiteDatabase.migrate(_:) :: @discardableResult func migrate(_ migrations: [SQLiteMigration]) throws(SQLiteError) -> [Int]
@@ -76,6 +77,7 @@ method SQLiteDatabase.preconditionIsolated(_:file:line:) :: @backDeployed(before
 nonisolated func preconditionIsolated(_ message: @autoclosure () -> String = String(), file: StaticString = #fileID, line: UInt = #line)
 method SQLiteDatabase.query(_:_:) :: func query(_ sql: SQL, _ parameters: [any SQLiteBindable] = []) throws(SQLiteError) -> [SQLiteRow]
 method SQLiteDatabase.query(_:_:map:) :: func query<T>(_ sql: SQL, _ parameters: [any SQLiteBindable] = [], map: @Sendable (SQLiteRow) throws(SQLiteError) -> T) throws(SQLiteError) -> [T] where T : Sendable
+method SQLiteDatabase.readTransaction(_:) :: func readTransaction<T>(_ body: @Sendable (isolated SQLiteDatabase) throws(SQLiteError) -> T) throws(SQLiteError) -> T where T : Sendable
 method SQLiteDatabase.tableNames() :: func tableNames() throws(SQLiteError) -> [String]
 method SQLiteDatabase.transaction(_:) :: func transaction<T>(_ body: @Sendable (isolated SQLiteDatabase) throws(SQLiteError) -> T) throws(SQLiteError) -> T where T : Sendable
 method SQLiteDatabase.userVersion() :: func userVersion() throws(SQLiteError) -> Int

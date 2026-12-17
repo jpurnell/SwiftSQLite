@@ -2,6 +2,18 @@
 
 All notable changes to SwiftSQLite are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+An additive release (1.1.0 under the policy in "Stability"): nothing public changes or goes away.
+
+### Added
+- `SQLiteDatabase.forEachRow(_:_:_:)`: visits a result one row at a time, so memory does not grow with its size. A failure after some rows throws; the body has already seen them.
+- `SQLiteDatabase.readTransaction(_:)`: one unchanging view of the file across several statements, without the write lock. Writes inside it are refused with `SQLiteError.readOnly`.
+- 11 tests in `RowStreamingTests` (122 in all).
+
+### Fixed
+- `scripts/check-api.sh` failed on its own documentation, which names `@_exported`; it now searches Swift sources only.
+
 ## [1.0.0] - 2026-12-13
 
 The first stable release: same code as 0.2.1 apart from two symbols made `internal`. The public API is frozen on purpose and the

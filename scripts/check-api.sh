@@ -81,9 +81,9 @@ for product in "${PRODUCTS[@]}"; do
   fi
 done
 
-if grep -rn "@_exported" Sources >/dev/null 2>&1; then
+if grep -rn --include='*.swift' "@_exported" Sources >/dev/null 2>&1; then
   echo "a source file re-exports a module with @_exported:" >&2
-  grep -rn "@_exported" Sources >&2
+  grep -rn --include='*.swift' "@_exported" Sources >&2
   status=1
 fi
 

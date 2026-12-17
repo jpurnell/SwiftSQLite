@@ -133,6 +133,16 @@ enum SQLiteStatement {
     /// Runs a statement and collects every row. The statement must finish with `SQLITE_DONE`: a failure after some rows
     /// throws, and the rows read so far are discarded rather than returned as if they were the whole answer.
     static func fetch(_ handle: OpaquePointer, _ sql: String, _ values: [SQLiteValue]) throws(SQLiteError) -> [SQLiteRow] {
+        var rows: [SQLiteRow] = []
+        try forEach(handle, sql, values) { row in rows.append(row) }
+        return rows
+    }
+
+    /// Runs a statement and hands each row to `body` as it is stepped, keeping none of them. The statement is finalized
+    /// however this returns, including when `body` throws.
+    static func forEach(
+        _ handle: OpaquePointer, _ sql: String, _ values: [SQLiteValue], _ body: (SQLiteRow) throws(SQLiteError) -> Void
+    ) throws(SQLiteError) {
         let statement = try prepare(handle, sql)
         defer { sqlite3_finalize(statement) }
         try bind(statement, values)
@@ -141,17 +151,15 @@ enum SQLiteStatement {
         for index in 0..<columnCount {
             names.append(sqlite3_column_name(statement, index).map { String(cString: $0) } ?? "")
         }
-        var rows: [SQLiteRow] = []
         var code = sqlite3_step(statement)
         while code == SQLiteResultCode.row {
             var row: [SQLiteValue] = []
             row.reserveCapacity(Int(columnCount))
             for index in 0..<columnCount { row.append(try column(statement, index)) }
-            rows.append(SQLiteRow(columnNames: names, values: row))
+            try body(SQLiteRow(columnNames: names, values: row))
             code = sqlite3_step(statement)
         }
         guard code == SQLiteResultCode.done else { throw error(handle, code: code) }
-        return rows
     }
 
     /// Runs one or more statements with no parameters.

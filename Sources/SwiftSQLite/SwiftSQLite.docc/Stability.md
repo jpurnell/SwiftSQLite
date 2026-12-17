@@ -17,7 +17,7 @@ Any change to these is a major version. Name and shape: the declarations in `pro
 `project/api/SwiftSQLiteTesting.api.txt`.
 
 - In `SwiftSQLite`: ``SQLiteDatabase`` (`init(path:configuration:)`, `inMemory(configuration:)`, `execute`, `query`, `first`,
-  `transaction`, `executeScript`, `migrate`, `userVersion`, `journalMode`, `tableNames`, `columnNames(table:)`, `integrityCheck`,
+  `transaction`, `readTransaction`, `forEachRow`, `executeScript`, `migrate`, `userVersion`, `journalMode`, `tableNames`, `columnNames(table:)`, `integrityCheck`,
   `backup(to:fileMode:directoryMode:)` and `close`), ``SQLiteDatabase/Configuration`` with its `Access`, `Journal` and
   `Synchronous` enums and every default, `SQLiteDatabase.ExecutionResult` (read only: `changes` and `lastInsertRowID`),
   ``SQLiteMigration``, ``SQLiteRow``, ``SQLiteValue``, ``SQLiteBindable`` with its conformances, ``SQLiteTimeStorage``, ``SQL``,
@@ -27,7 +27,7 @@ Any change to these is a major version. Name and shape: the declarations in `pro
 - **Behaviour**, pinned by tests: SQL is literal-only; `Int` is bound as a 64-bit integer; a `Date` that does not fit throws; a step
   that fails after some rows returns no partial result; a new file is created mode 0600 before SQLite opens it and its parent
   directories 0700; the open sequence sets WAL, `synchronous = FULL`, foreign keys on and a 5 second busy timeout, and reads each back;
-  `transaction` is `BEGIN IMMEDIATE` with rollback, and a nested one is refused; the SQLite version floor is checked before
+  `transaction` is `BEGIN IMMEDIATE` with rollback, `readTransaction` is `BEGIN DEFERRED` with writes refused, and a nested one is refused; the SQLite version floor is checked before
   anything is created; `backup(to:)` never overwrites and leaves nothing behind on failure.
 
 ### The on-disk contract
