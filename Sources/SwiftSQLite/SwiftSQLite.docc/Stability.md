@@ -18,8 +18,9 @@ Any change to these is a major version. Name and shape: the declarations in `pro
 
 - In `SwiftSQLite`: ``SQLiteDatabase`` (`init(path:configuration:)`, `inMemory(configuration:)`, `execute`, `query`, `first`,
   `transaction`, `readTransaction`, `forEachRow`, `executeScript`, `migrate`, `userVersion`, `journalMode`, `tableNames`, `columnNames(table:)`, `integrityCheck`,
-  `backup(to:fileMode:directoryMode:)` and `close`), ``SQLiteDatabase/Configuration`` with its `Access`, `Journal` and
-  `Synchronous` enums and every default, `SQLiteDatabase.ExecutionResult` (read only: `changes` and `lastInsertRowID`),
+  `executeBatch`, `backup(to:fileMode:directoryMode:)` and `close`), ``SQLiteDatabase/Configuration`` with its `Access`, `Journal` and
+  `Synchronous` enums, its `cacheSizeKiB`, `memoryMapSize` and `functions` fields, and every default (the first two `nil`, the third empty),
+  ``SQLiteAggregate`` (`init()`, `step(_:)`, `finalize()`) and ``SQLiteFunction`` (`aggregate(_:arguments:deterministic:_:)`, `name`, `argumentCount`, `isDeterministic`), `SQLiteDatabase.ExecutionResult` (read only: `changes` and `lastInsertRowID`),
   ``SQLiteMigration``, ``SQLiteRow``, ``SQLiteValue``, ``SQLiteBindable`` with its conformances, ``SQLiteTimeStorage``, ``SQL``,
   ``SQLiteError`` and ``SQLiteVersion`` (`minimumSupported`, `libraryVersionNumber`, `check(libraryVersion:minimum:)`, `dotted(_:)`).
 - In `SwiftSQLiteTesting`: `TemporaryDatabase`, `BusyLock`, `CorruptFile` and `migrate(_:upTo:)`. The test-support product is frozen on
@@ -28,7 +29,10 @@ Any change to these is a major version. Name and shape: the declarations in `pro
   that fails after some rows returns no partial result; a new file is created mode 0600 before SQLite opens it and its parent
   directories 0700; the open sequence sets WAL, `synchronous = FULL`, foreign keys on and a 5 second busy timeout, and reads each back;
   `transaction` is `BEGIN IMMEDIATE` with rollback, `readTransaction` is `BEGIN DEFERRED` with writes refused, and a nested one is refused; the SQLite version floor is checked before
-  anything is created; `backup(to:)` never overwrites and leaves nothing behind on failure.
+  anything is created; `backup(to:)` never overwrites and leaves nothing behind on failure; `executeBatch` is atomic outside a transaction
+  and joins the caller's inside one; an error thrown from an aggregate's `step` or `finalize` fails the statement with `SQLiteError.step` and leaves
+  the connection usable; a function's argument count is checked (0 to 127) before anything is opened; a `cacheSizeKiB` below 1 or a negative `memoryMapSize` is refused,
+  and SQLite capping `mmap_size` below the request is not an error.
 
 ### The on-disk contract
 
@@ -49,7 +53,8 @@ opens under 1.x, applies nothing, and keeps its rows.
 
 ### What is not frozen
 
-`SQLiteStatement`, `FilePermissions`, `SQLiteResultCode`, `SQL.init(trusted:)` and `CSwiftSQLite` (all internal, and the system
+`SQLiteEngine`, `SQLiteConnection` and `SystemSQLiteEngine` (the internal seam between the actor and the SQLite library, kept internal until a second
+engine has shaped it), `FilePermissions`, `SQLiteResultCode`, `SQL.init(trusted:)` and `CSwiftSQLite` (all internal, and the system
 library's name is not part of the contract), the wording of this documentation, the text of ``SQLiteError`` descriptions, the exact
 text of SQLite's own messages, and anything `internal`. Two symbols were made internal for 1.0.0: `SQLIdentifier` (no API accepted
 one; the ``SQLiteError/invalidIdentifier(_:)`` case stays public and frozen) and `SQLiteDatabase.ExecutionResult.init(changes:lastInsertRowID:)`
@@ -96,10 +101,10 @@ provider there: Homebrew's copy is arm64 only and breaks the x86_64 half of a un
 library target uses pkg-config `sqlite3` and the apt provider `libsqlite3-dev`, so a Linux host needs `libsqlite3-dev` installed.
 
 The platform floors in `Package.swift` are macOS 14, iOS 17, watchOS 10, tvOS 17 and visionOS 1, and raising one is a major release.
-**Verified platforms** are macOS (arm64, the macOS 27 SDK's SQLite 3.54.0) and Ubuntu x86_64 (Swift 6.4.3, SQLite 3.46.1), where the
-whole suite passes. The 3.43.0 floor was verified on those two. The SQLite version that macOS 14 and iOS 17 carry has **not** been
-verified, and the package fails closed if the system library is below the floor. iOS, watchOS, tvOS and visionOS are declared in the
-manifest and have never been built; Android, musl and other Linux distributions have not been tried. The README says the same.
+**Verified platforms** are macOS (arm64, the macOS 27 SDK's SQLite 3.54.0), Ubuntu x86_64 (Swift 6.4.3, SQLite 3.46.1), and the iOS 27.3 and
+visionOS 27.3 simulators (SQLite 3.54.0), where the whole suite (173 tests at 1.2.0) passes. The 3.43.0 floor was verified on those. The SQLite version that macOS 14 and
+iOS 17 carry has **not** been verified, and the package fails closed if the system library is below the floor. The simulators are the newest runtimes, not the floors, and no
+physical device has been tried; watchOS and tvOS are declared in the manifest and have never been built; Android, musl and other Linux distributions have not been tried. The README says the same.
 
 ### Concurrency
 

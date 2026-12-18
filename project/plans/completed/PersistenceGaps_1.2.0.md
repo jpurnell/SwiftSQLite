@@ -1,5 +1,6 @@
 # Design Proposal: SwiftSQLite gaps found by BusinessMath-Persistence, and what to do about each
 
+**SHIPPED in 1.2.0 (2026-12-18).** The original status follows.
 **Status:** APPROVED 2026-12-18 by the owner ("I think we should build these, why would we rely on workarounds"), for G1 to G4 and G5.
 This reverses the recommendation below to add nothing: the owner's reasoning is that a workaround lives in one store while a gap in the
 shared layer reaches every dependent, which is why the package exists. Sections 13 and 14 are kept as the record of the case against.

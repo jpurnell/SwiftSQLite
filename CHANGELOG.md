@@ -2,9 +2,9 @@
 
 All notable changes to SwiftSQLite are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-18
 
-Toward 1.2.0, an additive release: nothing public changes or goes away.
+An additive release under the policy in "Stability": nothing public changes or goes away. It adds what BusinessMath-Persistence needs to move off GRDB.
 
 ### Added
 - `SQLiteDatabase.Configuration.cacheSizeKiB` and `memoryMapSize` (`PRAGMA cache_size`, `PRAGMA mmap_size`), both `nil` by default so a connection opens exactly as before. A cache size below 1 KiB or a negative map size throws `SQLiteError.valueOutOfRange` before anything is opened. SQLite may cap `mmap_size` below the request; that is not an error.
@@ -123,6 +123,7 @@ A requirement of `from: "0.2.1"` means 0.2.1 up to 1.0.0 and cannot reach 1.0.0;
 - **Time storage default** is INTEGER milliseconds since the epoch; REAL seconds is the explicit `SQLiteTimeStorage.realSeconds`.
 - Linux is written (`CSwiftSQLite`, `#if canImport` branches) and UNVERIFIED.
 
+[1.2.0]: https://github.com/jpurnell/SwiftSQLite/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/jpurnell/SwiftSQLite/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/jpurnell/SwiftSQLite/compare/0.2.1...1.0.0
 [0.2.1]: https://github.com/jpurnell/SwiftSQLite/compare/0.2.0...0.2.1

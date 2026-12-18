@@ -1,5 +1,6 @@
 # Design Proposal: An engine seam under SwiftSQLite, so the C library can be swapped
 
+**SHIPPED in 1.2.0 (2026-12-18).** The original status follows.
 **Status:** APPROVED 2026-12-18 for phase 1. Direction given by the owner ("use protocols and be ready to swap out C for a Swift SQLite implementation, or even Turso under it"); decision on question 1: **internal for now** ("That's fine to make it internal for now"). Phase 2 (public) is not approved. Questions 2 to 4 are taken as recommended: engines must implement every PRAGMA the actor issues; SQLite's result codes are a permanent engine requirement; G1 and G4 wait for the seam. Question 5 (Turso link check) is not done.
 **Template:** development-guidelines `rules/design_proposal.md` (framework 2.6.2).
 **Ordering:** this lands **before** G1 (function registration) and G4 (batch execute) in `PersistenceGaps_1.2.0.md`, because both would otherwise add more C-shaped code. G3 (cache and memory-map settings, built and green on `feat/persistence-additions`) is unaffected: it issues PRAGMAs as SQL, which is engine-neutral.
