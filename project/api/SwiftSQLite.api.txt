@@ -105,11 +105,13 @@ method SQLiteValue.sqliteValue() :: func sqliteValue() throws(SQLiteError) -> SQ
 property SQL.text :: let text: String
 property SQLiteDatabase.Configuration.access :: var access: Access
 property SQLiteDatabase.Configuration.busyTimeout :: var busyTimeout: Duration
+property SQLiteDatabase.Configuration.cacheSizeKiB :: var cacheSizeKiB: Int?
 property SQLiteDatabase.Configuration.createParentDirectories :: var createParentDirectories: Bool
 property SQLiteDatabase.Configuration.directoryMode :: var directoryMode: Int
 property SQLiteDatabase.Configuration.fileMode :: var fileMode: Int?
 property SQLiteDatabase.Configuration.foreignKeys :: var foreignKeys: Bool
 property SQLiteDatabase.Configuration.journal :: var journal: Journal
+property SQLiteDatabase.Configuration.memoryMapSize :: var memoryMapSize: Int?
 property SQLiteDatabase.Configuration.minimumVersion :: var minimumVersion: Int32
 property SQLiteDatabase.Configuration.synchronous :: var synchronous: Synchronous
 property SQLiteDatabase.ExecutionResult.changes :: let changes: Int

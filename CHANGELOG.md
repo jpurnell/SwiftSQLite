@@ -2,6 +2,20 @@
 
 All notable changes to SwiftSQLite are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+Toward 1.2.0, an additive release: nothing public changes or goes away.
+
+### Added
+- `SQLiteDatabase.Configuration.cacheSizeKiB` and `memoryMapSize` (`PRAGMA cache_size`, `PRAGMA mmap_size`), both `nil` by default so a connection opens exactly as before. A cache size below 1 KiB or a negative map size throws `SQLiteError.valueOutOfRange` before anything is opened. SQLite may cap `mmap_size` below the request; that is not an error.
+- 18 tests (140 in all): `CacheSettingsTests` (7), `EngineSeamTests` (10), and `InsertBenchmarkTests` (1), a measurement that prints wall time for 10,000 inserts.
+
+### Changed (internal, no public symbol)
+- **An engine seam.** `SQLiteDatabase` now runs SQL through an internal `SQLiteEngine` and `SQLiteConnection` protocol, and the system SQLite is the one engine. `SQLiteStatement.swift` is replaced by `Engine/SystemSQLiteEngine.swift`, which is the only file that imports `SQLite3` or `CSwiftSQLite`. This is groundwork for running over a different SQLite-compatible engine; the protocol stays internal until a second engine has shaped it. See `project/plans/upcoming/EngineSeam.md`.
+- The actor no longer holds a raw pointer, which removes its `nonisolated(unsafe)` property and the justification comment it needed.
+- Measured against 1.1.0 on the same machine, three alternating runs each: 10,000 single-statement inserts 176.3 ms before and 178.7 ms after (+1.4%); 10,000 inserts in one transaction 24.8 ms before and 25.1 ms after (+1.1%). The bar was 2%.
+- The 129 existing tests pass with no assertion edited.
+
 ## [1.1.0] - 2026-12-17
 
 An additive release under the policy in "Stability": nothing public changes or goes away.

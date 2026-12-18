@@ -5,19 +5,87 @@ import SQLite3
 import CSwiftSQLite
 #endif
 
-/// SQLite's "copy this now" destructor, `SQLITE_TRANSIENT`, which the C macro defines as a cast the importer drops.
-private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+/// The system SQLite library, reached through its C API. The only file, with ``SystemSQLiteConnection`` below it, that imports
+/// `SQLite3` or `CSwiftSQLite`; everything above it talks to ``SQLiteEngine``.
+struct SystemSQLiteEngine: SQLiteEngine {
+    /// The library's version number, `sqlite3_libversion_number()`.
+    static var libraryVersionNumber: Int32 { sqlite3_libversion_number() }
 
-/// The prepare, bind, step and finalize sequence over a raw connection. Every function here finishes its statement before
-/// returning, so no statement handle and no pointer into SQLite's memory leaves this file.
-enum SQLiteStatement {
-    /// The last error on `handle`, mapped to a case.
+    var versionNumber: Int32 { Self.libraryVersionNumber }
+
+    func open(
+        _ target: SQLiteOpenTarget, access: SQLiteDatabase.Configuration.Access, busyTimeoutMilliseconds: Int32
+    ) throws(SQLiteError) -> any SQLiteConnection {
+        let location: String
+        var flags = SQLITE_OPEN_FULLMUTEX
+        switch target {
+        case .memory:
+            location = ":memory:"
+            flags |= SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
+        case .file(let url):
+            location = url.path
+            switch access {
+            case .readOnly: flags |= SQLITE_OPEN_READONLY
+            case .readWrite: flags |= SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
+            }
+        }
+        var opened: OpaquePointer?
+        let code = sqlite3_open_v2(location, &opened, flags, nil)
+        guard code == SQLITE_OK, let handle = opened else {
+            let message = opened.map { String(cString: sqlite3_errmsg($0)) } ?? "out of memory"
+            if let opened { sqlite3_close_v2(opened) }
+            throw .cannotOpen(path: location, code: code, message: message)
+        }
+        // The connection owns the handle from here, so any failure below closes it through the connection's deinit.
+        let connection = SystemSQLiteConnection(handle: handle)
+        _ = sqlite3_extended_result_codes(handle, 1)
+        let timeout = sqlite3_busy_timeout(handle, busyTimeoutMilliseconds)
+        guard timeout == SQLITE_OK else { throw SystemSQLiteConnection.error(handle, code: timeout) }
+        return connection
+    }
+}
+
+/// A connection to the system SQLite. Not `Sendable`: the owning actor is its only user.
+final class SystemSQLiteConnection: SQLiteConnection {
+    // SQLITE_TRANSIENT: SQLite copies the bytes before the bind call returns, so no pointer outlives the call that made it.
+    private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+    private var handle: OpaquePointer?
+
+    init(handle: OpaquePointer) {
+        self.handle = handle
+    }
+
+    deinit {
+        if let handle { sqlite3_close_v2(handle) }
+    }
+
+    func close() {
+        guard let handle else { return }
+        sqlite3_close_v2(handle)
+        self.handle = nil
+    }
+
+    private func live() throws(SQLiteError) -> OpaquePointer {
+        guard let handle else { throw .closed }
+        return handle
+    }
+
+    var isInTransaction: Bool {
+        guard let handle else { return false }
+        return sqlite3_get_autocommit(handle) == 0
+    }
+
+    // MARK: - Errors
+
     static func error(_ handle: OpaquePointer, code: Int32) -> SQLiteError {
         let message = String(cString: sqlite3_errmsg(handle))
         return SQLiteError(code: code & 0xFF, extendedCode: sqlite3_extended_errcode(handle), message: message)
     }
 
-    private static func prepare(_ handle: OpaquePointer, _ sql: String) throws(SQLiteError) -> OpaquePointer {
+    // MARK: - Statements
+
+    private func prepare(_ handle: OpaquePointer, _ sql: String) throws(SQLiteError) -> OpaquePointer {
         var statement: OpaquePointer?
         let code = sqlite3_prepare_v2(handle, sql, -1, &statement, nil)
         guard code == SQLITE_OK, let statement else {
@@ -35,26 +103,22 @@ enum SQLiteStatement {
         return statement
     }
 
-    /// Binds text with an explicit byte count (not -1), so a string with an embedded NUL is not cut short. SQLite copies the
-    /// bytes (`SQLITE_TRANSIENT`) before the closure returns; the pointer never leaves it.
-    private static func bindText(_ statement: OpaquePointer, _ index: Int32, _ text: String, count: Int32) -> Int32 {
+    private func bindText(_ statement: OpaquePointer, _ index: Int32, _ text: String, count: Int32) -> Int32 {
         text.withCString { pointer in
             let handle = statement
-            return sqlite3_bind_text(handle, index, pointer, count, transient)
+            return sqlite3_bind_text(handle, index, pointer, count, Self.transient)
         }
     }
 
-    /// Binds a non-empty blob. SQLite copies the bytes (`SQLITE_TRANSIENT`) before the closure returns; the pointer never
-    /// leaves it.
-    private static func bindBlob(_ statement: OpaquePointer, _ index: Int32, _ bytes: [UInt8]) -> Int32 {
+    private func bindBlob(_ statement: OpaquePointer, _ index: Int32, _ bytes: [UInt8]) -> Int32 {
         let length = Int32(clamping: bytes.count)
         return bytes.withUnsafeBytes { buffer in
             let target = statement
-            return sqlite3_bind_blob(target, index, buffer.baseAddress, length, transient)
+            return sqlite3_bind_blob(target, index, buffer.baseAddress, length, Self.transient)
         }
     }
 
-    private static func bind(_ statement: OpaquePointer, _ values: [SQLiteValue]) throws(SQLiteError) {
+    private func bind(_ statement: OpaquePointer, _ values: [SQLiteValue]) throws(SQLiteError) {
         let expected = Int(sqlite3_bind_parameter_count(statement))
         guard expected == values.count else {
             throw .bind(index: 0, message: "the statement takes \(expected) parameters and \(values.count) were given")
@@ -76,7 +140,6 @@ enum SQLiteStatement {
                 if bytes.isEmpty {
                     code = sqlite3_bind_zeroblob(statement, index, 0)
                 } else {
-                    // SQLITE_TRANSIENT copies the bytes before this closure returns, so the pointer does not outlive it.
                     code = bindBlob(statement, index, bytes)
                 }
             case .null:
@@ -88,7 +151,7 @@ enum SQLiteStatement {
         }
     }
 
-    private static func column(_ statement: OpaquePointer, _ index: Int32) throws(SQLiteError) -> SQLiteValue {
+    private func column(_ statement: OpaquePointer, _ index: Int32) throws(SQLiteError) -> SQLiteValue {
         switch sqlite3_column_type(statement, index) {
         case SQLITE_INTEGER:
             return .integer(sqlite3_column_int64(statement, index))
@@ -112,9 +175,10 @@ enum SQLiteStatement {
         }
     }
 
-    /// Runs a statement that returns no rows.
-    static func execute(_ handle: OpaquePointer, _ sql: String, _ values: [SQLiteValue]) throws(SQLiteError)
-        -> SQLiteDatabase.ExecutionResult {
+    // MARK: - SQLiteConnection
+
+    func execute(_ sql: String, _ values: [SQLiteValue]) throws(SQLiteError) -> SQLiteDatabase.ExecutionResult {
+        let handle = try live()
         let statement = try prepare(handle, sql)
         defer { sqlite3_finalize(statement) }
         try bind(statement, values)
@@ -126,23 +190,14 @@ enum SQLiteStatement {
         case SQLiteResultCode.row:
             throw .step(code: code, message: "the statement returned rows; use query")
         default:
-            throw error(handle, code: code)
+            throw Self.error(handle, code: code)
         }
     }
 
-    /// Runs a statement and collects every row. The statement must finish with `SQLITE_DONE`: a failure after some rows
-    /// throws, and the rows read so far are discarded rather than returned as if they were the whole answer.
-    static func fetch(_ handle: OpaquePointer, _ sql: String, _ values: [SQLiteValue]) throws(SQLiteError) -> [SQLiteRow] {
-        var rows: [SQLiteRow] = []
-        try forEach(handle, sql, values) { row in rows.append(row) }
-        return rows
-    }
-
-    /// Runs a statement and hands each row to `body` as it is stepped, keeping none of them. The statement is finalized
-    /// however this returns, including when `body` throws.
-    static func forEach(
-        _ handle: OpaquePointer, _ sql: String, _ values: [SQLiteValue], _ body: (SQLiteRow) throws(SQLiteError) -> Void
+    func forEachRow(
+        _ sql: String, _ values: [SQLiteValue], _ body: (SQLiteRow) throws(SQLiteError) -> Void
     ) throws(SQLiteError) {
+        let handle = try live()
         let statement = try prepare(handle, sql)
         defer { sqlite3_finalize(statement) }
         try bind(statement, values)
@@ -159,12 +214,12 @@ enum SQLiteStatement {
             try body(SQLiteRow(columnNames: names, values: row))
             code = sqlite3_step(statement)
         }
-        guard code == SQLiteResultCode.done else { throw error(handle, code: code) }
+        guard code == SQLiteResultCode.done else { throw Self.error(handle, code: code) }
     }
 
-    /// Runs one or more statements with no parameters.
-    static func script(_ handle: OpaquePointer, _ sql: String) throws(SQLiteError) {
+    func script(_ sql: String) throws(SQLiteError) {
+        let handle = try live()
         let code = sqlite3_exec(handle, sql, nil, nil, nil)
-        guard code == SQLITE_OK else { throw error(handle, code: code) }
+        guard code == SQLITE_OK else { throw Self.error(handle, code: code) }
     }
 }

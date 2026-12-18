@@ -1,14 +1,9 @@
 import Foundation
-#if canImport(Darwin)
-import SQLite3
-#else
-import CSwiftSQLite
-#endif
 
 /// A connection to one SQLite database, owned by an actor.
 ///
-/// `SQLiteDatabase` is the only type that touches the C API. Calls are serialized by the actor, the connection is also
-/// opened `FULLMUTEX`, and the handle is never returned or stored elsewhere. Statement text is ``SQL``, which can only
+/// `SQLiteDatabase` does not touch a C API itself: it runs SQL through an internal engine protocol, and the system SQLite is
+/// the one engine today. Calls are serialized by the actor, and the connection is never returned or stored elsewhere. Statement text is ``SQL``, which can only
 /// be a literal; every value is a bound parameter. Rows are copied out as ``SQLiteRow``.
 ///
 /// ```swift
@@ -71,6 +66,15 @@ public actor SQLiteDatabase {
         public var foreignKeys: Bool = true
         /// A floor for the library version above ``SQLiteVersion/minimumSupported``; it can raise the floor, never lower it.
         public var minimumVersion: Int32 = SQLiteVersion.minimumSupported
+        /// The page cache size in KiB (`PRAGMA cache_size`), for a store with a large table. `nil`, the default, leaves SQLite's own
+        /// default (2,000 KiB) alone. Must be at least 1. It is a PRAGMA that takes a number, which cannot be bound as a parameter,
+        /// so a literal-only API needs it here.
+        public var cacheSizeKiB: Int?
+        /// The memory-mapped I/O limit in bytes (`PRAGMA mmap_size`). `nil`, the default, leaves SQLite's own default (no map)
+        /// alone; `0` turns the map off. Must not be negative. SQLite caps the request at the limit it was compiled with, so the value
+        /// in effect can be lower than the one asked for, and that is not an error: read it back with `query("PRAGMA mmap_size")`.
+        /// Address space only; pages count against the process when they are touched.
+        public var memoryMapSize: Int?
 
         /// The defaults.
         public init() {}
@@ -98,13 +102,8 @@ public actor SQLiteDatabase {
         }
     }
 
-    private enum Target {
-        case file(URL)
-        case memory
-    }
-
-    // Justification: opened FULLMUTEX; only this actor's isolated methods and deinit touch the handle, and it is never returned or stored elsewhere.
-    private nonisolated(unsafe) var handle: OpaquePointer?
+    /// The open connection, or `nil` once closed. The connection closes itself when released.
+    private var connection: (any SQLiteConnection)?
     private var transactionOpen = false
 
     // MARK: - Opening
@@ -119,78 +118,72 @@ public actor SQLiteDatabase {
     /// - Throws: ``SQLiteError``: ``SQLiteError/versionTooOld(found:required:)``, ``SQLiteError/permissions(path:message:)``,
     ///   ``SQLiteError/cannotOpen(path:code:message:)``, ``SQLiteError/notADatabase(message:)``.
     public init(path: URL, configuration: Configuration = Configuration()) throws(SQLiteError) {
-        try self.init(path: path, configuration: configuration, libraryVersion: SQLiteVersion.libraryVersionNumber)
+        try self.init(path: path, configuration: configuration, engine: SystemSQLiteEngine())
     }
 
-    init(path: URL, configuration: Configuration, libraryVersion: Int32) throws(SQLiteError) {
-        self.handle = try Self.open(.file(path), configuration, libraryVersion)
+    init(path: URL, configuration: Configuration, engine: some SQLiteEngine) throws(SQLiteError) {
+        try self.init(path: path, configuration: configuration, engine: engine, libraryVersion: engine.versionNumber)
     }
 
-    private init(memory configuration: Configuration, libraryVersion: Int32) throws(SQLiteError) {
-        self.handle = try Self.open(.memory, configuration, libraryVersion)
+    /// `libraryVersion` replaces the engine's own, so a test can ask for the version floor to be applied to a number it chooses.
+    init(path: URL, configuration: Configuration, engine: some SQLiteEngine = SystemSQLiteEngine(), libraryVersion: Int32)
+        throws(SQLiteError) {
+        self.connection = try Self.open(.file(path), configuration, engine, libraryVersion)
+    }
+
+    private init(memory configuration: Configuration, engine: some SQLiteEngine, libraryVersion: Int32) throws(SQLiteError) {
+        self.connection = try Self.open(.memory, configuration, engine, libraryVersion)
     }
 
     /// A private in-memory database, for tests. It has one connection: a second `inMemory()` is a different database.
     /// - Throws: ``SQLiteError``.
     public static func inMemory(configuration: Configuration = Configuration()) throws(SQLiteError) -> SQLiteDatabase {
-        try SQLiteDatabase(memory: configuration, libraryVersion: SQLiteVersion.libraryVersionNumber)
+        let engine = SystemSQLiteEngine()
+        return try SQLiteDatabase(memory: configuration, engine: engine, libraryVersion: engine.versionNumber)
     }
 
-    static func inMemory(configuration: Configuration = Configuration(), libraryVersion: Int32) throws(SQLiteError) -> SQLiteDatabase {
-        try SQLiteDatabase(memory: configuration, libraryVersion: libraryVersion)
+    static func inMemory(
+        configuration: Configuration = Configuration(), engine: some SQLiteEngine
+    ) throws(SQLiteError) -> SQLiteDatabase {
+        try SQLiteDatabase(memory: configuration, engine: engine, libraryVersion: engine.versionNumber)
     }
 
-    private static func open(_ target: Target, _ configuration: Configuration, _ libraryVersion: Int32) throws(SQLiteError) -> OpaquePointer {
+    static func inMemory(
+        configuration: Configuration = Configuration(), engine: some SQLiteEngine = SystemSQLiteEngine(), libraryVersion: Int32
+    ) throws(SQLiteError) -> SQLiteDatabase {
+        try SQLiteDatabase(memory: configuration, engine: engine, libraryVersion: libraryVersion)
+    }
+
+    private static func open(
+        _ target: SQLiteOpenTarget, _ configuration: Configuration, _ engine: some SQLiteEngine, _ libraryVersion: Int32
+    ) throws(SQLiteError) -> any SQLiteConnection {
         try SQLiteVersion.check(libraryVersion: libraryVersion, minimum: configuration.minimumVersion)
-        let location: String
-        var flags = SQLITE_OPEN_FULLMUTEX
-        switch target {
-        case .memory:
-            location = ":memory:"
-            flags |= SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
-        case .file(let url):
-            location = url.path
-            switch configuration.access {
-            case .readOnly:
-                flags |= SQLITE_OPEN_READONLY
-            case .readWrite:
-                flags |= SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
-                if configuration.createParentDirectories {
-                    try FilePermissions.createParentDirectories(of: url, mode: configuration.directoryMode)
-                }
-                if let mode = configuration.fileMode {
-                    try FilePermissions.prepareFile(at: url, mode: mode)
-                }
+        if case .file(let url) = target, configuration.access == .readWrite {
+            if configuration.createParentDirectories {
+                try FilePermissions.createParentDirectories(of: url, mode: configuration.directoryMode)
+            }
+            if let mode = configuration.fileMode {
+                try FilePermissions.prepareFile(at: url, mode: mode)
             }
         }
-        var opened: OpaquePointer?
-        let code = sqlite3_open_v2(location, &opened, flags, nil)
-        guard code == SQLITE_OK, let connection = opened else {
-            let message = opened.map { String(cString: sqlite3_errmsg($0)) } ?? "out of memory"
-            if let opened { sqlite3_close_v2(opened) }
-            throw .cannotOpen(path: location, code: code, message: message)
-        }
-        do {
-            try configure(connection, target, configuration)
-        } catch {
-            sqlite3_close_v2(connection)
-            throw error
-        }
+        let connection = try engine.open(
+            target, access: configuration.access, busyTimeoutMilliseconds: Configuration.milliseconds(of: configuration.busyTimeout))
+        // A failure while configuring releases the connection, which closes itself.
+        try configure(connection, target, configuration)
         return connection
     }
 
-    /// Applies and verifies the connection settings. The first statement that reads the file is the journal-mode query, so a
-    /// file that is not a database fails here with ``SQLiteError/notADatabase(message:)``.
-    private static func configure(_ handle: OpaquePointer, _ target: Target, _ configuration: Configuration) throws(SQLiteError) {
-        _ = sqlite3_extended_result_codes(handle, 1)
-        let timeout = sqlite3_busy_timeout(handle, Configuration.milliseconds(of: configuration.busyTimeout))
-        guard timeout == SQLITE_OK else { throw SQLiteStatement.error(handle, code: timeout) }
-
+    /// Applies and verifies the connection settings, all as SQL so that any engine that speaks SQLite's dialect can be put under this.
+    /// The first statement that reads the file is the journal-mode query, so a file that is not a database fails here with
+    /// ``SQLiteError/notADatabase(message:)``.
+    private static func configure(
+        _ connection: any SQLiteConnection, _ target: SQLiteOpenTarget, _ configuration: Configuration
+    ) throws(SQLiteError) {
         // SQLite does not call the busy handler for every lock this step needs (a connection that holds a read lock is refused at once
         // when it asks to upgrade, to avoid a deadlock), so two connections setting up one new database can see `busy` here despite the
         // timeout. The step is repeated until the timeout has passed, as the busy handler would have done.
         let busyLimit = TimeInterval(Configuration.milliseconds(of: configuration.busyTimeout)) / 1000
-        var mode = try retryingWhileBusy(for: busyLimit) { () throws(SQLiteError) in try journalMode(of: handle) }
+        var mode = try retryingWhileBusy(for: busyLimit) { () throws(SQLiteError) in try journalMode(of: connection) }
         if case .file = target, configuration.access == .readWrite {
             let wanted: String?
             switch configuration.journal {
@@ -200,8 +193,8 @@ public actor SQLiteDatabase {
             }
             if let wanted, mode != wanted {
                 mode = try retryingWhileBusy(for: busyLimit) { () throws(SQLiteError) in
-                    try SQLiteStatement.script(handle, "PRAGMA journal_mode = \(wanted)")
-                    return try journalMode(of: handle)
+                    try connection.script("PRAGMA journal_mode = \(wanted)")
+                    return try journalMode(of: connection)
                 }
                 guard mode == wanted else {
                     throw .step(code: SQLiteResultCode.error, message: "journal mode is \(mode), not the requested \(wanted)")
@@ -209,16 +202,35 @@ public actor SQLiteDatabase {
             }
         }
 
+        // Validated before any numeric PRAGMA is built, so no unchecked number is ever written into statement text.
+        if let kib = configuration.cacheSizeKiB, kib < 1 {
+            throw .valueOutOfRange("cacheSizeKiB must be at least 1, not \(kib)")
+        }
+        if let bytes = configuration.memoryMapSize, bytes < 0 {
+            throw .valueOutOfRange("memoryMapSize must not be negative, not \(bytes)")
+        }
         let level = configuration.synchronous == .full ? 2 : 1
-        try SQLiteStatement.script(handle, "PRAGMA synchronous = \(level)")
-        try SQLiteStatement.script(handle, "PRAGMA foreign_keys = \(configuration.foreignKeys ? 1 : 0)")
-        let verified = try SQLiteStatement.fetch(handle, "PRAGMA synchronous", [])
+        try connection.script("PRAGMA synchronous = \(level)")
+        try connection.script("PRAGMA foreign_keys = \(configuration.foreignKeys ? 1 : 0)")
+        let verified = try connection.fetch("PRAGMA synchronous", [])
         guard try verified.first?.integer(0) == Int64(level) else {
             throw .step(code: SQLiteResultCode.error, message: "synchronous level was not applied")
         }
-        let foreign = try SQLiteStatement.fetch(handle, "PRAGMA foreign_keys", [])
+        let foreign = try connection.fetch("PRAGMA foreign_keys", [])
         guard try foreign.first?.integer(0) == (configuration.foreignKeys ? 1 : 0) else {
             throw .step(code: SQLiteResultCode.error, message: "foreign_keys was not applied")
+        }
+        if let kib = configuration.cacheSizeKiB {
+            // A negative `cache_size` is a size in KiB; a positive one would be a page count.
+            try connection.script("PRAGMA cache_size = -\(kib)")
+            let cache = try connection.fetch("PRAGMA cache_size", [])
+            guard try cache.first?.integer(0) == -Int64(kib) else {
+                throw .step(code: SQLiteResultCode.error, message: "cache_size was not applied")
+            }
+        }
+        if let bytes = configuration.memoryMapSize {
+            // Not read back for equality: SQLite caps mmap_size at its compile-time limit, and that is a lower value, not a failure.
+            try connection.script("PRAGMA mmap_size = \(bytes)")
         }
     }
 
@@ -235,21 +247,17 @@ public actor SQLiteDatabase {
         return try outcome.get()
     }
 
-    private static func journalMode(of handle: OpaquePointer) throws(SQLiteError) -> String {
-        let rows = try SQLiteStatement.fetch(handle, "PRAGMA journal_mode", [])
+    private static func journalMode(of connection: any SQLiteConnection) throws(SQLiteError) -> String {
+        let rows = try connection.fetch("PRAGMA journal_mode", [])
         guard let row = rows.first else { throw .step(code: SQLiteResultCode.error, message: "no journal mode reported") }
         return try row.text(0).lowercased()
     }
 
-    deinit {
-        if let handle { sqlite3_close_v2(handle) }
-    }
-
     // MARK: - Statements
 
-    private func connection() throws(SQLiteError) -> OpaquePointer {
-        guard let handle else { throw .closed }
-        return handle
+    private func openConnection() throws(SQLiteError) -> any SQLiteConnection {
+        guard let connection else { throw .closed }
+        return connection
     }
 
     private static func values(_ parameters: [any SQLiteBindable]) throws(SQLiteError) -> [SQLiteValue] {
@@ -267,8 +275,8 @@ public actor SQLiteDatabase {
     /// - Throws: ``SQLiteError``. A statement that returns rows is an error here; use ``query(_:_:)``.
     @discardableResult
     public func execute(_ sql: SQL, _ parameters: [any SQLiteBindable] = []) throws(SQLiteError) -> ExecutionResult {
-        let handle = try connection()
-        return try SQLiteStatement.execute(handle, sql.text, try Self.values(parameters))
+        let connection = try openConnection()
+        return try connection.execute(sql.text, try Self.values(parameters))
     }
 
     /// Runs a query and returns every row. It succeeds only if the statement runs to completion: a failure after some rows
@@ -278,8 +286,8 @@ public actor SQLiteDatabase {
     ///   - parameters: the values for its `?` markers, in order.
     /// - Throws: ``SQLiteError``.
     public func query(_ sql: SQL, _ parameters: [any SQLiteBindable] = []) throws(SQLiteError) -> [SQLiteRow] {
-        let handle = try connection()
-        return try SQLiteStatement.fetch(handle, sql.text, try Self.values(parameters))
+        let connection = try openConnection()
+        return try connection.fetch(sql.text, try Self.values(parameters))
     }
 
     /// Runs a query and maps each row.
@@ -337,15 +345,15 @@ public actor SQLiteDatabase {
     public func forEachRow(
         _ sql: SQL, _ parameters: [any SQLiteBindable] = [], _ body: (SQLiteRow) throws(SQLiteError) -> Void
     ) throws(SQLiteError) {
-        let handle = try connection()
-        try SQLiteStatement.forEach(handle, sql.text, try Self.values(parameters), body)
+        let connection = try openConnection()
+        try connection.forEachRow(sql.text, try Self.values(parameters), body)
     }
 
     /// Runs DDL or a multi-statement script that takes no parameters.
     /// - Parameter sql: the script, as a literal.
     /// - Throws: ``SQLiteError``.
     public func executeScript(_ sql: SQL) throws(SQLiteError) {
-        try SQLiteStatement.script(try connection(), sql.text)
+        try openConnection().script(sql.text)
     }
 
     // MARK: - Transactions
@@ -360,19 +368,19 @@ public actor SQLiteDatabase {
     public func transaction<T: Sendable>(
         _ body: @Sendable (isolated SQLiteDatabase) throws(SQLiteError) -> T
     ) throws(SQLiteError) -> T {
-        let handle = try connection()
+        let connection = try openConnection()
         guard !transactionOpen else { throw .nestedTransaction }
-        try SQLiteStatement.script(handle, "BEGIN IMMEDIATE")
+        try connection.script("BEGIN IMMEDIATE")
         transactionOpen = true
         defer { transactionOpen = false }
         let result: T
         do {
             result = try body(self)
-            try SQLiteStatement.script(handle, "COMMIT")
+            try connection.script("COMMIT")
         } catch {
             // SQLite rolls some failures back itself (a full disk, an I/O error); only roll back if the transaction is still
             // open. If that rollback fails, its error is thrown instead: the file's state is then the more important fact.
-            if sqlite3_get_autocommit(handle) == 0 { try SQLiteStatement.script(handle, "ROLLBACK") }
+            if connection.isInTransaction { try connection.script("ROLLBACK") }
             throw error
         }
         return result
@@ -390,21 +398,21 @@ public actor SQLiteDatabase {
     public func readTransaction<T: Sendable>(
         _ body: @Sendable (isolated SQLiteDatabase) throws(SQLiteError) -> T
     ) throws(SQLiteError) -> T {
-        let handle = try connection()
+        let connection = try openConnection()
         guard !transactionOpen else { throw .nestedTransaction }
-        try SQLiteStatement.script(handle, "PRAGMA query_only = 1")
+        try connection.script("PRAGMA query_only = 1")
         transactionOpen = true
         let outcome = Result<T, SQLiteError> { () throws(SQLiteError) in
-            try SQLiteStatement.script(handle, "BEGIN DEFERRED")
+            try connection.script("BEGIN DEFERRED")
             return try body(self)
         }
         transactionOpen = false
         // Nothing was written, so rolling back and committing are the same. SQLite may already have ended it itself.
         // Both clean-up steps run before anything is thrown: the connection must not be left refusing writes.
         let ended = Result<Void, SQLiteError> { () throws(SQLiteError) in
-            if sqlite3_get_autocommit(handle) == 0 { try SQLiteStatement.script(handle, "ROLLBACK") }
+            if connection.isInTransaction { try connection.script("ROLLBACK") }
         }
-        try SQLiteStatement.script(handle, "PRAGMA query_only = 0")
+        try connection.script("PRAGMA query_only = 0")
         try ended.get()
         return try outcome.get()
     }
@@ -423,7 +431,7 @@ public actor SQLiteDatabase {
     /// The journal mode in effect, lower-cased: `wal`, `delete`, `memory`, and so on.
     /// - Throws: ``SQLiteError``.
     public func journalMode() throws(SQLiteError) -> String {
-        try Self.journalMode(of: try connection())
+        try Self.journalMode(of: try openConnection())
     }
 
     /// The names of the tables, excluding SQLite's own, sorted.
@@ -454,8 +462,8 @@ public actor SQLiteDatabase {
 
     /// Closes the connection. Idempotent; later calls throw ``SQLiteError/closed``.
     public func close() {
-        guard let handle else { return }
-        sqlite3_close_v2(handle)
-        self.handle = nil
+        guard let connection else { return }
+        connection.close()
+        self.connection = nil
     }
 }

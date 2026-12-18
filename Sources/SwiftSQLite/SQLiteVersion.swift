@@ -1,9 +1,3 @@
-#if canImport(Darwin)
-import SQLite3
-#else
-import CSwiftSQLite
-#endif
-
 /// The SQLite library version this package requires, and the check that enforces it.
 ///
 /// A stale system library fails closed: `SQLiteDatabase` refuses to open when `sqlite3_libversion_number()` is below
@@ -20,7 +14,7 @@ public enum SQLiteVersion {
     public static let minimumSupported: Int32 = 3_043_000
 
     /// The linked library's `sqlite3_libversion_number()`.
-    public static var libraryVersionNumber: Int32 { sqlite3_libversion_number() }
+    public static var libraryVersionNumber: Int32 { SystemSQLiteEngine.libraryVersionNumber }
 
     /// Throws if `libraryVersion` is below the floor, or below `minimum` when the caller asks for more than the floor.
     /// - Parameters:
