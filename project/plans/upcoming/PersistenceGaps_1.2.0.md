@@ -190,3 +190,12 @@ G5 changes only the README's Platforms section and its verification record. Any 
 - [x] Dependencies: none added
 - [ ] Open questions: four, awaiting the owner
 - [x] Adversarial review: counter-design, failure modes, and the critic's objection are on the page
+
+---
+
+## Progress (2026-12-18, branch `feat/persistence-additions`)
+
+- **G3 done** (`cacheSizeKiB`, `memoryMapSize`), 7 tests.
+- **Engine seam done** (see `EngineSeam.md`), so G1 and G4 sit behind it.
+- **G1 done, aggregate form only:** `SQLiteAggregate`, `SQLiteFunction.aggregate(_:arguments:deterministic:_:)`, `Configuration.functions`; 18 tests, the full suite (160) clean under the address sanitizer, and two leak tests that fail when the release is deliberately broken. The new public surface is 2 types and 1 field (12 lines in the API inventory). The sample standard deviation test reproduces Excel's `STDEV(2,4,4,4,5,5,7,9)` = 2.138089935. The C callbacks live in `Engine/SystemSQLiteFunctions.swift`; a protocol default for `register` was dropped so an engine without function support must refuse them.
+- **Open:** G4 (benchmark first), G5 (simulators), the release reconciliation (CHANGELOG, master plan, `Stability.md`, session summary) and the 1.2.0 tag.

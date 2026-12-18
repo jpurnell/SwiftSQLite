@@ -48,17 +48,22 @@ func.op SQLiteDatabase.Configuration.Journal.!=(_:_:) :: static func != (lhs: bo
 func.op SQLiteDatabase.Configuration.Synchronous.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
 func.op SQLiteDatabase.ExecutionResult.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
 func.op SQLiteError.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQLiteFunction.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
+func.op SQLiteFunction.==(_:_:) :: static func == (lhs: SQLiteFunction, rhs: SQLiteFunction) -> Bool
 func.op SQLiteRow.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
 func.op SQLiteTimeStorage.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
 func.op SQLiteValue.!=(_:_:) :: static func != (lhs: borrowing Self, rhs: borrowing Self) -> Bool
 init SQL.init(extendedGraphemeClusterLiteral:) :: init(extendedGraphemeClusterLiteral value: Self.StringLiteralType)
 init SQL.init(stringLiteral:) :: init(stringLiteral value: StaticString)
 init SQL.init(unicodeScalarLiteral:) :: init(unicodeScalarLiteral value: Self.ExtendedGraphemeClusterLiteralType)
+init SQLiteAggregate.init() :: init()
 init SQLiteDatabase.Configuration.init() :: init()
 init SQLiteDatabase.init(path:configuration:) :: convenience init(path: URL, configuration: Configuration = Configuration()) throws(SQLiteError)
 init SQLiteMigration.init(version:name:apply:) :: init(version: Int, name: String, apply: @escaping @Sendable (isolated SQLiteDatabase) throws(SQLiteError) -> Void)
 init SQLiteMigration.init(version:name:steps:) :: init(version: Int, name: String, steps: [SQL])
 init SQLiteRow.init(columnNames:values:) :: init(columnNames: [String], values: [SQLiteValue])
+method SQLiteAggregate.finalize() :: func finalize() throws(SQLiteError) -> SQLiteValue
+method SQLiteAggregate.step(_:) :: mutating func step(_ arguments: [SQLiteValue]) throws(SQLiteError)
 method SQLiteBindable.sqliteValue() :: func sqliteValue() throws(SQLiteError) -> SQLiteValue
 method SQLiteDatabase.assertIsolated(_:file:line:) :: @backDeployed(before: macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0)
 nonisolated func assertIsolated(_ message: @autoclosure () -> String = String(), file: StaticString = #fileID, line: UInt = #line)
@@ -110,6 +115,7 @@ property SQLiteDatabase.Configuration.createParentDirectories :: var createParen
 property SQLiteDatabase.Configuration.directoryMode :: var directoryMode: Int
 property SQLiteDatabase.Configuration.fileMode :: var fileMode: Int?
 property SQLiteDatabase.Configuration.foreignKeys :: var foreignKeys: Bool
+property SQLiteDatabase.Configuration.functions :: var functions: [SQLiteFunction]
 property SQLiteDatabase.Configuration.journal :: var journal: Journal
 property SQLiteDatabase.Configuration.memoryMapSize :: var memoryMapSize: Int?
 property SQLiteDatabase.Configuration.minimumVersion :: var minimumVersion: Int32
@@ -119,18 +125,24 @@ property SQLiteDatabase.ExecutionResult.lastInsertRowID :: let lastInsertRowID: 
 property SQLiteError.description :: var description: String { get }
 property SQLiteError.localizedDescription :: var localizedDescription: String { get }
 property SQLiteError.resultCode :: var resultCode: Int32? { get }
+property SQLiteFunction.argumentCount :: let argumentCount: Int
+property SQLiteFunction.isDeterministic :: let isDeterministic: Bool
+property SQLiteFunction.name :: let name: String
 property SQLiteMigration.name :: let name: String
 property SQLiteMigration.version :: let version: Int
 property SQLiteRow.columnNames :: let columnNames: [String]
 property SQLiteRow.values :: let values: [SQLiteValue]
+protocol SQLiteAggregate :: protocol SQLiteAggregate : Sendable
 protocol SQLiteBindable :: protocol SQLiteBindable : Sendable
 struct SQL :: struct SQL
 struct SQLiteDatabase.Configuration :: struct Configuration
 struct SQLiteDatabase.ExecutionResult :: struct ExecutionResult
+struct SQLiteFunction :: struct SQLiteFunction
 struct SQLiteMigration :: struct SQLiteMigration
 struct SQLiteRow :: struct SQLiteRow
 type.method SQL.placeholders(_:) :: static func placeholders(_ count: Int) -> SQL
 type.method SQLiteDatabase.inMemory(configuration:) :: static func inMemory(configuration: Configuration = Configuration()) throws(SQLiteError) -> SQLiteDatabase
+type.method SQLiteFunction.aggregate(_:arguments:deterministic:_:) :: static func aggregate<A>(_ name: StaticString, arguments: Int, deterministic: Bool = true, _ type: A.Type) -> SQLiteFunction where A : SQLiteAggregate
 type.method SQLiteVersion.check(libraryVersion:minimum:) :: static func check(libraryVersion: Int32, minimum: Int32 = minimumSupported) throws(SQLiteError)
 type.method SQLiteVersion.dotted(_:) :: static func dotted(_ number: Int32) -> String
 type.property SQLiteDatabase.Configuration.defaultBusyTimeout :: static let defaultBusyTimeout: Duration

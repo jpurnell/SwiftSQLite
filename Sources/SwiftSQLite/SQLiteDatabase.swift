@@ -76,6 +76,10 @@ public actor SQLiteDatabase {
         /// Address space only; pages count against the process when they are touched.
         public var memoryMapSize: Int?
 
+        /// Custom functions registered on the connection as it opens, so every statement can call them. Empty by default. Each is
+        /// checked first: an argument count outside 0 to 127 throws ``SQLiteError/valueOutOfRange(_:)`` before anything is opened.
+        public var functions: [SQLiteFunction] = []
+
         /// The defaults.
         public init() {}
 
@@ -158,6 +162,9 @@ public actor SQLiteDatabase {
         _ target: SQLiteOpenTarget, _ configuration: Configuration, _ engine: some SQLiteEngine, _ libraryVersion: Int32
     ) throws(SQLiteError) -> any SQLiteConnection {
         try SQLiteVersion.check(libraryVersion: libraryVersion, minimum: configuration.minimumVersion)
+        for function in configuration.functions where !(0...127).contains(function.argumentCount) {
+            throw .valueOutOfRange("a function takes 0 to 127 arguments, not \(function.argumentCount)")
+        }
         if case .file(let url) = target, configuration.access == .readWrite {
             if configuration.createParentDirectories {
                 try FilePermissions.createParentDirectories(of: url, mode: configuration.directoryMode)
@@ -170,6 +177,7 @@ public actor SQLiteDatabase {
             target, access: configuration.access, busyTimeoutMilliseconds: Configuration.milliseconds(of: configuration.busyTimeout))
         // A failure while configuring releases the connection, which closes itself.
         try configure(connection, target, configuration)
+        for function in configuration.functions { try connection.register(function) }
         return connection
     }
 

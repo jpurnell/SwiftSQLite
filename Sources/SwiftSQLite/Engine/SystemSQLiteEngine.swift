@@ -71,6 +71,9 @@ final class SystemSQLiteConnection: SQLiteConnection {
         return handle
     }
 
+    /// The open handle, for the function registration in this module's other engine file.
+    func liveHandle() throws(SQLiteError) -> OpaquePointer { try live() }
+
     var isInTransaction: Bool {
         guard let handle else { return false }
         return sqlite3_get_autocommit(handle) == 0
@@ -215,6 +218,10 @@ final class SystemSQLiteConnection: SQLiteConnection {
             code = sqlite3_step(statement)
         }
         guard code == SQLiteResultCode.done else { throw Self.error(handle, code: code) }
+    }
+
+    func register(_ function: SQLiteFunction) throws(SQLiteError) {
+        try registerAggregate(function)
     }
 
     func script(_ sql: String) throws(SQLiteError) {

@@ -55,6 +55,10 @@ protocol SQLiteConnection: AnyObject {
     /// Runs one or more statements with no parameters and no rows wanted.
     func script(_ sql: String) throws(SQLiteError)
 
+    /// Registers a custom function so that SQL on this connection can call it. Called once per function, straight after the connection
+    /// is configured. There is no default: an engine that cannot run custom functions throws, so they are refused and never ignored.
+    func register(_ function: SQLiteFunction) throws(SQLiteError)
+
     /// Releases the connection. Safe to call more than once.
     func close()
 }

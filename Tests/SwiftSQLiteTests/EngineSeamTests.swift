@@ -33,6 +33,8 @@ struct EngineSeamTests {
         var failing: (match: String, error: SQLiteError)?
         /// Whether the connection reports a transaction still open when the actor asks.
         var inTransaction = true
+        /// Makes `register` throw, as an engine without custom functions would.
+        var refusesFunctions = false
 
         func open(_ target: SQLiteOpenTarget, access: SQLiteDatabase.Configuration.Access, busyTimeoutMilliseconds: Int32)
             throws(SQLiteError) -> any SQLiteConnection {
@@ -75,7 +77,21 @@ struct EngineSeamTests {
 
         func script(_ sql: String) throws(SQLiteError) { try note(sql) }
 
+        func register(_ function: SQLiteFunction) throws(SQLiteError) {
+            if engine.refusesFunctions {
+                throw .step(code: SQLiteResultCode.error, message: "this engine does not support custom functions (\(function.name))")
+            }
+            engine.log.record("register \(function.name)/\(function.argumentCount)")
+        }
+
         func close() { engine.log.closed() }
+    }
+
+    /// A function body for registration tests; the scripted engine never runs it.
+    struct SeamAggregate: SQLiteAggregate {
+        init() {}
+        mutating func step(_ arguments: [SQLiteValue]) throws(SQLiteError) {}
+        func finalize() throws(SQLiteError) -> SQLiteValue { .null }
     }
 
     private func database(_ engine: ScriptedEngine, configuration: SQLiteDatabase.Configuration = .init()) throws -> SQLiteDatabase {
@@ -120,6 +136,30 @@ struct EngineSeamTests {
         configuration.cacheSizeKiB = 1024
         _ = try database(engine, configuration: configuration)
         #expect(log.sql.contains("PRAGMA cache_size = -1024"))
+    }
+
+    @Test("a function in the configuration is registered through the engine, after the settings, once each")
+    func functionsReachEngine() throws {
+        let log = Log()
+        var configuration = SQLiteDatabase.Configuration()
+        configuration.functions = [.aggregate("stdev", arguments: 1, SeamAggregate.self), .aggregate("other", arguments: 2, SeamAggregate.self)]
+        _ = try database(ScriptedEngine(log: log), configuration: configuration)
+        let issued = log.sql
+        #expect(issued.filter { $0.hasPrefix("register ") } == ["register stdev/1", "register other/2"])
+        let lastPragma = issued.lastIndex { $0.hasPrefix("PRAGMA") }
+        let firstRegister = issued.firstIndex { $0.hasPrefix("register ") }
+        #expect(try #require(lastPragma) < #require(firstRegister))
+    }
+
+    @Test("an engine that refuses custom functions fails the open, so they are never silently ignored")
+    func engineRefusesFunctions() {
+        var engine = ScriptedEngine(log: Log())
+        engine.refusesFunctions = true
+        var configuration = SQLiteDatabase.Configuration()
+        configuration.functions = [.aggregate("stdev", arguments: 1, SeamAggregate.self)]
+        #expect(throws: SQLiteError.step(code: 1, message: "this engine does not support custom functions (stdev)")) {
+            _ = try SQLiteDatabase.inMemory(configuration: configuration, engine: engine)
+        }
     }
 
     @Test("an engine below the version floor is refused before it is asked to open anything")
