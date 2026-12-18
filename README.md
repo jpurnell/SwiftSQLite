@@ -7,8 +7,8 @@ Status: 1.1.0, 2026-12-17. From 1.0.0 the public API is frozen on purpose and th
 DocC article "Stability" (`Sources/SwiftSQLite/SwiftSQLite.docc/Stability.md`) for what is frozen, the on-disk contract and which
 changes cost a major version, and `project/api/` for the committed list of public symbols. Releases before it: 0.2.1 (2026-12-02, fixes a `busy` failure when two connections open one new database together), 0.2.0 (the same day, added `backup(to:)`) and 0.1.0 (2026-11-09).
 Used by SwiftEnrollment, SwiftPasskeyServer, SwiftMCPServer and SwiftDiagnosticsHub; each lists it in its `Package.swift` (checked 2026-12-13) and moves to 1.0.0 in its own release.
-**Verified platforms: macOS and Linux.** The whole suite (111 tests) passes on macOS (arm64, macOS 27 SDK, SQLite 3.54.0) and on Ubuntu x86_64 with Swift 6.4.3 and
-system SQLite 3.46.1. See Platforms for what is not verified.
+**Verified platforms: macOS, Linux, and the iOS and visionOS simulators.** The whole suite (173 tests at 1.2.0) passes on macOS (arm64, macOS 27 SDK, SQLite 3.54.0), on Ubuntu
+x86_64 with Swift 6.4.3 and system SQLite 3.46.1, and on the iOS 27.3 and visionOS 27.3 simulators (SQLite 3.54.0 on both). See Platforms for what is not verified.
 
 ## Install
 
@@ -37,7 +37,7 @@ table) keep only their SQL and their row mapping.
 - The library refuses to open below a minimum SQLite version, checked with `sqlite3_libversion_number()` before anything is created.
   The floor is one constant, `SQLiteVersion.minimumSupported` (3.43.0), and a deployment can raise it with
   `Configuration.minimumVersion`. Apple platforms use the system SQLite. The 3.43.0 floor was verified on current macOS and on Ubuntu
-  (SQLite 3.46.1); **the SQLite version that macOS 14 and iOS 17 ship has not been verified**, and the package fails closed (it refuses to open) if the
+  (SQLite 3.46.1); **the SQLite version that macOS 14 and iOS 17 ship has not been verified** (the iOS 27.3 and visionOS 27.3 simulators report 3.54.0), and the package fails closed (it refuses to open) if the
   system library is below the floor. Apple back-ports security fixes into its library without changing the version number, so on Apple platforms the number understates patch level.
   A server that links a current SQLite (Linux) should raise the floor. As of 2026-11 the current release is 3.54.1, and SQLite 3.53.2 fixed two FTS5 memory-corruption CVEs.
   The linked version is public: `SQLiteVersion.libraryVersionNumber` and `SQLiteVersion.dotted(_:)`.
@@ -70,12 +70,14 @@ is only available in macOS 15.4.0 or newer").
 
 ## Platforms
 
-**Verified:** macOS (arm64, the macOS 27 SDK's SQLite 3.54.0) and Linux (Ubuntu x86_64, Swift 6.4.3, SQLite 3.46.1, 2026-12-13). On Apple platforms the package imports the
+**Verified:** macOS (arm64, the macOS 27 SDK's SQLite 3.54.0); Linux (Ubuntu x86_64, Swift 6.4.3, SQLite 3.46.1, rerun with the 1.2.0 changes on 2026-12-18); the **iOS 27.3 simulator** (iPhone 18 Pro) and the
+**visionOS 27.3 simulator** (Apple Vision Pro), both 2026-12-18, all 173 tests, SQLite 3.54.0. These are simulator runs on an arm64 Mac, not devices. On Apple platforms the package imports the
 SDK's `SQLite3` and the manifest names no provider. On Linux it uses the `CSwiftSQLite` system-library target (pkg-config `sqlite3`), so the host needs
 `libsqlite3-dev`.
 
-**Not verified:** the manifest declares floors of macOS 14, iOS 17, watchOS 10, tvOS 17 and visionOS 1, and raising one is a major release. Only macOS has been built and
-run. iOS, watchOS, tvOS and visionOS have never been built, macOS 14 has not been run (see the version floor above), and Android, musl and other Linux distributions have not been tried.
+**Not verified:** the manifest declares floors of macOS 14, iOS 17, watchOS 10, tvOS 17 and visionOS 1, and raising one is a major release. The simulators above are the newest runtimes, so the floors themselves
+(iOS 17, visionOS 1, macOS 14) have not been run, and the SQLite version they ship is unknown (see the version floor above). No physical iOS or visionOS device has been tried. watchOS and tvOS have never been built
+(their simulators are installed and could be run), and Android, musl and other Linux distributions have not been tried.
 
 ## Who uses it
 

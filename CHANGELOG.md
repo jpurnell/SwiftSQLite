@@ -13,6 +13,9 @@ Toward 1.2.0, an additive release: nothing public changes or goes away.
 - 18 tests for functions (`AggregateFunctionTests`; the first test pins Excel's `STDEV(2,4,4,4,5,5,7,9)` = 2.138089935, which separates the sample figure from the population 2.0), and the memory is checked two ways: the full suite passes under the address sanitizer, and two tests count live aggregate states after a statement fails or is abandoned part way. Breaking the release on purpose makes both fail.
 - 18 tests (140 in all) before functions: `CacheSettingsTests` (7), `EngineSeamTests` (10), and `InsertBenchmarkTests` (1), a measurement that prints wall time for 10,000 inserts.
 
+### Verified
+- **Platforms, 2026-12-18, all 173 tests passing:** Linux (Ubuntu x86_64, Swift 6.4.3, SQLite 3.46.1, through `CSwiftSQLite`, which exercises the new C callbacks there), the iOS 27.3 simulator (iPhone 18 Pro) and the visionOS 27.3 simulator (Apple Vision Pro), both on SQLite 3.54.0. iOS and visionOS had never been built before. These are simulators on the newest runtimes: the declared floors (iOS 17, visionOS 1, macOS 14) and physical devices are still unverified, and watchOS and tvOS have not been built.
+
 ### Changed (internal, no public symbol)
 - **An engine seam.** `SQLiteDatabase` now runs SQL through an internal `SQLiteEngine` and `SQLiteConnection` protocol, and the system SQLite is the one engine. `SQLiteStatement.swift` is replaced by `Engine/SystemSQLiteEngine.swift`, which is the only file that imports `SQLite3` or `CSwiftSQLite`. This is groundwork for running over a different SQLite-compatible engine; the protocol stays internal until a second engine has shaped it. See `project/plans/upcoming/EngineSeam.md`.
 - The actor no longer holds a raw pointer, which removes its `nonisolated(unsafe)` property and the justification comment it needed.
