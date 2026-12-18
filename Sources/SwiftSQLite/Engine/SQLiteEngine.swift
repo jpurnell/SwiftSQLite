@@ -47,6 +47,9 @@ protocol SQLiteConnection: AnyObject {
     /// Runs a statement that returns no rows.
     func execute(_ sql: String, _ values: [SQLiteValue]) throws(SQLiteError) -> SQLiteDatabase.ExecutionResult
 
+    /// Runs one statement once per row of values, preparing it a single time. Returns the total changes and the last inserted row id.
+    func executeBatch(_ sql: String, _ rows: [[SQLiteValue]]) throws(SQLiteError) -> SQLiteDatabase.ExecutionResult
+
     /// Runs a statement and calls `body` for each row as it is produced, without holding the whole result.
     func forEachRow(
         _ sql: String, _ values: [SQLiteValue], _ body: (SQLiteRow) throws(SQLiteError) -> Void

@@ -197,6 +197,35 @@ final class SystemSQLiteConnection: SQLiteConnection {
         }
     }
 
+    func executeBatch(_ sql: String, _ rows: [[SQLiteValue]]) throws(SQLiteError) -> SQLiteDatabase.ExecutionResult {
+        let handle = try live()
+        let statement = try prepare(handle, sql)
+        defer { sqlite3_finalize(statement) }
+        var changes = 0
+        for (offset, values) in rows.enumerated() {
+            let bound = Result<Void, SQLiteError> { () throws(SQLiteError) in try bind(statement, values) }
+            if case .failure(let error) = bound { throw Self.naming(row: offset + 1, in: error) }
+            let code = sqlite3_step(statement)
+            switch code {
+            case SQLiteResultCode.done:
+                changes += Int(sqlite3_changes(handle))
+            case SQLiteResultCode.row:
+                throw .step(code: code, message: "the statement returned rows; use query")
+            default:
+                throw Self.error(handle, code: code)
+            }
+            sqlite3_reset(statement)
+            sqlite3_clear_bindings(statement)
+        }
+        return SQLiteDatabase.ExecutionResult(changes: changes, lastInsertRowID: sqlite3_last_insert_rowid(handle))
+    }
+
+    /// A bind failure that says which row of a batch it was, so a caller with 10,000 rows is not left to search for the bad one.
+    private static func naming(row: Int, in error: SQLiteError) -> SQLiteError {
+        guard case .bind(let index, let message) = error else { return error }
+        return .bind(index: index, message: "row \(row): \(message)")
+    }
+
     func forEachRow(
         _ sql: String, _ values: [SQLiteValue], _ body: (SQLiteRow) throws(SQLiteError) -> Void
     ) throws(SQLiteError) {

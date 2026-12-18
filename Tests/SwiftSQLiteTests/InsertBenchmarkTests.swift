@@ -18,7 +18,7 @@ struct InsertBenchmarkTests {
         return Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
     }
 
-    @Test("10,000 inserts, autocommit and in one transaction")
+    @Test("10,000 inserts: autocommit, one transaction, and executeBatch")
     func inserts() async throws {
         var configuration = SQLiteDatabase.Configuration()
         configuration.synchronous = .normal
@@ -26,7 +26,8 @@ struct InsertBenchmarkTests {
         let database = holder.database
         try await database.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, a INTEGER NOT NULL, b TEXT NOT NULL)")
 
-        var best = (single: Double.infinity, batched: Double.infinity)
+        var best = (single: Double.infinity, batched: Double.infinity, reused: Double.infinity)
+        let parameters: [[any SQLiteBindable]] = (0..<Self.rows).map { [$0, "row"] }
         for _ in 0..<5 {
             try await database.execute("DELETE FROM t")
             let batched = try await time {
@@ -35,14 +36,19 @@ struct InsertBenchmarkTests {
                 }
             }
             try await database.execute("DELETE FROM t")
+            let reused = try await time {
+                try await database.executeBatch("INSERT INTO t (a, b) VALUES (?, ?)", parameters)
+            }
+            try await database.execute("DELETE FROM t")
             let single = try await time {
                 for index in 0..<Self.rows { try await database.execute("INSERT INTO t (a, b) VALUES (?, ?)", [index, "row"]) }
             }
-            best = (min(best.single, single), min(best.batched, batched))
+            best = (min(best.single, single), min(best.batched, batched), min(best.reused, reused))
         }
         let count = try await database.first("SELECT count(*) FROM t", map: { row throws(SQLiteError) in try row.int(0) })
         #expect(count == Self.rows)
         print("BENCH single-statement inserts: \((best.single * 1000).formatted(.number.precision(.fractionLength(1)))) ms for \(Self.rows)")
         print("BENCH one-transaction inserts:  \((best.batched * 1000).formatted(.number.precision(.fractionLength(1)))) ms for \(Self.rows)")
+        print("BENCH executeBatch (own transaction): \((best.reused * 1000).formatted(.number.precision(.fractionLength(1)))) ms for \(Self.rows)")
     }
 }

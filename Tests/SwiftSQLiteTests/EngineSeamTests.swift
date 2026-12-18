@@ -77,6 +77,11 @@ struct EngineSeamTests {
 
         func script(_ sql: String) throws(SQLiteError) { try note(sql) }
 
+        func executeBatch(_ sql: String, _ rows: [[SQLiteValue]]) throws(SQLiteError) -> SQLiteDatabase.ExecutionResult {
+            try note(sql)
+            return SQLiteDatabase.ExecutionResult(changes: rows.count, lastInsertRowID: 0)
+        }
+
         func register(_ function: SQLiteFunction) throws(SQLiteError) {
             if engine.refusesFunctions {
                 throw .step(code: SQLiteResultCode.error, message: "this engine does not support custom functions (\(function.name))")
@@ -182,6 +187,36 @@ struct EngineSeamTests {
             _ = try database.execute("INSERT INTO t VALUES (1)")
         }
         #expect(Array(log.sql.dropFirst(before)) == ["BEGIN IMMEDIATE", "INSERT INTO t VALUES (1)", "COMMIT"])
+    }
+
+    @Test("a batch outside a transaction is wrapped in BEGIN IMMEDIATE and COMMIT, and reaches the engine once")
+    func batchWrapped() async throws {
+        let log = Log()
+        let db = try database(ScriptedEngine(log: log))
+        let before = log.sql.count
+        let result = try await db.executeBatch("INSERT INTO t VALUES (?)", [[1], [2], [3]])
+        #expect(result.changes == 3)
+        #expect(Array(log.sql.dropFirst(before)) == ["BEGIN IMMEDIATE", "INSERT INTO t VALUES (?)", "COMMIT"])
+    }
+
+    @Test("a batch inside a transaction adds no BEGIN or COMMIT of its own")
+    func batchJoins() async throws {
+        let log = Log()
+        let db = try database(ScriptedEngine(log: log))
+        let before = log.sql.count
+        try await db.transaction { database throws(SQLiteError) in
+            _ = try database.executeBatch("INSERT INTO t VALUES (?)", [[1]])
+        }
+        #expect(Array(log.sql.dropFirst(before)) == ["BEGIN IMMEDIATE", "INSERT INTO t VALUES (?)", "COMMIT"])
+    }
+
+    @Test("an empty batch does not touch the engine")
+    func emptyBatchSkipsEngine() async throws {
+        let log = Log()
+        let db = try database(ScriptedEngine(log: log))
+        let before = log.sql.count
+        _ = try await db.executeBatch("INSERT INTO t VALUES (?)", [])
+        #expect(log.sql.count == before)
     }
 
     @Test("a failed body rolls back while the engine reports the transaction open")

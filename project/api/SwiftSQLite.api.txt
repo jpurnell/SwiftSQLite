@@ -72,6 +72,7 @@ method SQLiteDatabase.backup(to:fileMode:directoryMode:) :: func backup(to desti
 method SQLiteDatabase.close() :: func close()
 method SQLiteDatabase.columnNames(table:) :: func columnNames(table: String) throws(SQLiteError) -> [String]
 method SQLiteDatabase.execute(_:_:) :: @discardableResult func execute(_ sql: SQL, _ parameters: [any SQLiteBindable] = []) throws(SQLiteError) -> ExecutionResult
+method SQLiteDatabase.executeBatch(_:_:) :: @discardableResult func executeBatch(_ sql: SQL, _ rows: [[any SQLiteBindable]]) throws(SQLiteError) -> ExecutionResult
 method SQLiteDatabase.executeScript(_:) :: func executeScript(_ sql: SQL) throws(SQLiteError)
 method SQLiteDatabase.first(_:_:map:) :: func first<T>(_ sql: SQL, _ parameters: [any SQLiteBindable] = [], map: @Sendable (SQLiteRow) throws(SQLiteError) -> T) throws(SQLiteError) -> T? where T : Sendable
 method SQLiteDatabase.forEachRow(_:_:_:) :: func forEachRow(_ sql: SQL, _ parameters: [any SQLiteBindable] = [], _ body: (SQLiteRow) throws(SQLiteError) -> Void) throws(SQLiteError)
